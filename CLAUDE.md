@@ -15,6 +15,7 @@ Everything — HTML, CSS, and JavaScript (React/JSX) — is in one file: `Harken
 ```
 HarkenJot.html          # The entire application
 README.md               # Project documentation
+LICENSE                 # MIT
 CLAUDE.md               # This file
 NotebookLM.png          # NotebookLM logo asset (not referenced by the app or README)
 .nojekyll               # Tells GitHub Pages to serve the repo root as-is (no Jekyll)
