@@ -20,6 +20,7 @@ CLAUDE.md               # This file
 NotebookLM.png          # NotebookLM logo asset (not referenced by the app or README)
 .nojekyll               # Tells GitHub Pages to serve the repo root as-is (no Jekyll)
 site.webmanifest        # PWA manifest (name, theme colour, icon set)
+docs/screenshots/       # README screenshots (sample library, phone size)
 tests/copy-format.test.mjs  # Node checks for the copy format (sliced out of HarkenJot.html)
 tests/sync-repo-name.test.mjs  # Node checks for sync's repo-name matching (sliced out of HJSyncCore)
 tests/markdown-text.test.mjs  # Node checks for markdownToReadableText's line joining (between the HJMD markers)

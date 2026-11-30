@@ -25,13 +25,13 @@ HarkenJot is a self-contained note-taking web application for capturing notes wh
 - **Single-File Deployment** — The entire application is one HTML file (plus an optional manifest and home-screen icons)
 - **Add to Home Screen** — Installs to your phone's home screen as an app: its own icon, full screen without browser bars, held in portrait
 
-<img width="1080" height="1800" alt="Screenshot_20260606_084227_Edge" src="https://github.com/user-attachments/assets/743b5bf1-d40b-4ddd-9b59-e691501dfe1f" style="width: 35%;"/>
+| Library | Reader | Notes |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/library.png" width="240" alt="Library tab: sources grouped by date, each with read status, note count and type, and a Logged mark on one copied to the tracker"> | <img src="docs/screenshots/reader.png" width="240" alt="Reader tab: an article with the current sentence highlighted, the sentences that carry notes underlined, and voice, type and text-to-speech controls"> | <img src="docs/screenshots/notes.png" width="240" alt="Notes panel: four notes on the open article, each tagged with its sentence number and quote, including an explain lookup and a captured sentence"> |
+| **Player** | **Car mode** | **Dark theme** |
+| <img src="docs/screenshots/player.png" width="240" alt="Player tab: a podcast episode with its cover art, skip and play controls, and voice and type note buttons"> | <img src="docs/screenshots/car.png" width="240" alt="Car mode: large Volume Up, Voice, Volume Down and exit buttons under oversized playback controls"> | <img src="docs/screenshots/library-dark.png" width="240" alt="Library tab in the dark theme"> |
 
-<img width="1079" height="1799" alt="Screenshot_20260606_084243_Edge" src="https://github.com/user-attachments/assets/cd1512bb-76ca-4e36-8a6a-397a3b26bdf3" style="width: 35%;"/>
-<br><br>
-<img width="1080" height="1800" alt="Screenshot_20260606_084259_Edge" src="https://github.com/user-attachments/assets/f6a8ffb1-edc5-4506-883e-c83caa3229ed" style="width: 35%;"/>
-
-<img width="1080" height="1800" alt="Screenshot_20260606_085538_Edge" src="https://github.com/user-attachments/assets/5a16bc6c-78c0-4816-a948-164c50077aac" style="width: 35%;"/>
+<sub>Screenshots use sample content.</sub>
 
 ## Getting Started
 
