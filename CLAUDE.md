@@ -25,6 +25,7 @@ tests/copy-format.test.mjs  # Node checks for the copy format (sliced out of Har
 tests/sync-repo-name.test.mjs  # Node checks for sync's repo-name matching (sliced out of HJSyncCore)
 tests/markdown-text.test.mjs  # Node checks for markdownToReadableText's line joining (between the HJMD markers)
 tests/library-order.test.mjs  # Node checks that a pull and the load-time sort keep sources newest first (sliced out of HJSyncCore)
+tests/resumable-pull.test.mjs  # Node checks that a pull stopped partway resumes from the blob cache (HJSyncCore.readBlobs)
 apple-touch-icon.png    # 180×180 iOS home-screen icon (full bleed)
 icon-android-192.png    # Android / PWA icon (padded + badge-aware)
 icon-android-512.png    # Android / PWA icon (padded + badge-aware)
@@ -488,7 +489,9 @@ between the `/* HJCOPY-START */` and `/* HJCOPY-END */` markers out of `HarkenJo
 it against expected Markdown. Run it after touching anything in that block, and keep the block free of
 DOM, storage and network calls so it keeps working. `node tests/sync-repo-name.test.mjs` slices
 `HJSyncCore` the same way and checks `sameRepo`; `node tests/library-order.test.mjs` slices it too and
-checks library order (`patchSources`, `sortSourcesByDate`). `node tests/markdown-text.test.mjs` slices
+checks library order (`patchSources`, `sortSourcesByDate`); `node tests/resumable-pull.test.mjs` slices it
+and checks `readBlobs` (a stopped read resumes from the cache, and a flaky 2,525-file read fits one
+hour's GitHub limit). `node tests/markdown-text.test.mjs` slices
 `markdownToReadableText` between the `HJMD` markers (with `decodeEntities` stubbed, since the app's
 uses a DOM textarea) and checks how wrapped lines join.
 
@@ -729,6 +732,7 @@ second GitHub Pages site under the same `*.github.io` host would share the real 
   out-of-order library re-sorts itself on open.
 - **v1.75.3** opens `text` sources (an agent's pasted text, per the README) in the reader. The
   reader only loaded `article` and `pdf`, so a `text` source synced in but showed only its title.
+- **v1.76.0** made a pull resumable (see **A pull that stops partway resumes**).
 
 **IndexedDB stays the primary store; sync is a layer on top.** With no repo configured, nothing
 sync-related runs. The `HJSync.record*` calls in App's persist effects return immediately, and
@@ -942,6 +946,32 @@ be changed once and never back. Only this device's own changes still compete on 
 shows grey (offline) rather than red. Android can keep `navigator.onLine` true through airplane mode,
 so the `online` event never fires to wake it. Returning to the app also retries at once after a
 failed or offline pull, instead of waiting out the five minutes.
+
+**A pull that stops partway resumes** (v1.76.0). A first pull on an empty device reads every file,
+one request each: about 2,500 for a 722-source library. Before v1.76.0 a pull held what it read in
+memory until the end, so one failed request out of thousands threw all of it away, and every retry
+started from file one. On a phone on cellular that happened every attempt, and four attempts used up
+GitHub's 5,000 requests an hour for the whole account (desktop included). Three changes:
+
+- **Every read goes through `HJSyncCore.readBlobs`, which checks `HJBlobCache` first.** A git blob is
+  named by its content, so a file cached by SHA is never fetched again, even if the repo moved in
+  between. A body is cached only once it hashes back to its SHA. `HJBlobCache` is its own IndexedDB
+  database (`harkenjot-sync-cache`, store `blobs`), never `HJStore`: `HJStore` loads every key into
+  memory at start, and the cache can hold the whole repo. It survives the app being closed, and is
+  cleared once a pull is applied. Without IndexedDB its in-memory copy still covers retries in the
+  session.
+- **The first failure stops new reads.** `readBlobs` and `_mapLimit` stop taking items once one fails.
+  Before, the other three workers kept fetching in the background after the pull had reported failing,
+  and the retry 30 s later ran beside them.
+- **The counts are shown and logged.** The status reads "Reading files from the repo: N of M…"
+  (throttled to 400 ms). A failure logs "Stopped at N of M files; those are kept, so the next try
+  reads only the rest." A pull that resumed logs how many files came from the earlier try, and any
+  read of 50 files or more logs its size. M is an upper bound until the deleted sources are known.
+
+Tested end to end in Chromium against a mock of GitHub serving the real 2,529-file library, with
+requests failing partway and the app reloaded between attempts. With two failures, v1.75.4 used
+4,709 requests (a full restart, plus the background workers); v1.76.0 used 2,229, about one read of
+the library's 2,278 distinct blobs.
 
 **What a pull skips, it names:** the path and the reason (`empty`, `not valid JSON`, or `needs a
 "type" and a "title"` for a new source whose `meta.json` doesn't say what it is). Every outcome is

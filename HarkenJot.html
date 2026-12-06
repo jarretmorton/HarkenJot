@@ -3114,7 +3114,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.75.4';
+    const APP_VERSION = '1.76.0';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -4541,12 +4541,120 @@
       // Branch names stay exact: git treats them as case-sensitive.
       const sameRepo = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 
-      return { SCHEMA_VERSION, STATUS_TO_REPO, sameRepo, sortSourcesByDate, patchSources, canonical, mergeState, mergeNotes, mergeFailedLinks, mergeFile, libraryToFiles, filesToLibrary, stateFields, isSyncedPath, folderOf, emptyClock, gitBlobSha, fingerprint };
+      // Read the repo's files for a pull, `limit` at a time, through `fetchRaw`
+      // (sha → text). A git blob is named by its content, so one already in
+      // `cache` is never fetched again: a pull that stopped partway resumes
+      // instead of starting over, even if the repo moved in between. A blob is
+      // cached only once its text hashes back to its SHA. The first failure
+      // stops new reads (those in flight finish, and are cached) and is
+      // rethrown with `progress` on it, so the caller can say how far it got.
+      // `progress` may be shared across calls; `done` counts files in hand,
+      // `reused` the ones that came from the cache.
+      const readBlobs = async (paths, remote, { fetchRaw, cache = null, limit = 4, progress = null, onProgress = null } = {}) => {
+        const pr = progress || { done: 0, total: paths.length, reused: 0 };
+        if (pr.total < pr.done + paths.length) pr.total = pr.done + paths.length;
+        const out = {};
+        let next = 0;
+        let failure = null;
+        const worker = async () => {
+          while (!failure && next < paths.length) {
+            const p = paths[next++];
+            const sha = remote[p];
+            let text = cache ? await cache.get(sha) : undefined;
+            if (typeof text === 'string') {
+              pr.reused++;
+            } else {
+              try { text = await fetchRaw(sha); } catch (e) { if (!failure) failure = e; return; }
+              if (cache && typeof text === 'string') {
+                try { if (await gitBlobSha(text) === sha) await cache.put(sha, text); } catch (e) { /* caching is best-effort */ }
+              }
+            }
+            out[p] = text;
+            pr.done++;
+            if (onProgress) onProgress(pr);
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(limit, paths.length) }, worker));
+        if (failure) {
+          try { failure.progress = pr; } catch (e) { /* a frozen error keeps no counts */ }
+          throw failure;
+        }
+        return out;
+      };
+
+      return { SCHEMA_VERSION, STATUS_TO_REPO, sameRepo, sortSourcesByDate, patchSources, canonical, mergeState, mergeNotes, mergeFailedLinks, mergeFile, libraryToFiles, filesToLibrary, stateFields, isSyncedPath, folderOf, emptyClock, gitBlobSha, fingerprint, readBlobs };
     })();
     /* HJSYNC-CORE-END */
 
     // Every source type the app knows how to open.
     const SOURCE_TYPES = new Set(['article', 'text', 'pdf', 'youtube', 'podcast', 'xvideo', 'voice']);
+
+    // Files a pull has read but not yet applied, keyed by blob SHA, so a pull
+    // that stops partway resumes rather than starting over — after the app is
+    // closed too. Its own database, never HJStore: HJStore loads every key into
+    // memory at start, and this can hold the whole repo (~26 MB) until the pull
+    // that needed it finishes and clears it. Best-effort throughout: without
+    // IndexedDB the in-memory copy still covers retries in this session.
+    const HJBlobCache = {
+      _mem: new Map(),
+      _db: null,
+      _loaded: false,
+      _open() {
+        if (!this._db) {
+          this._db = new Promise((resolve) => {
+            try {
+              const req = indexedDB.open('harkenjot-sync-cache', 1);
+              req.onupgradeneeded = () => { try { req.result.createObjectStore('blobs'); } catch (e) { /* exists */ } };
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => resolve(null);
+              req.onblocked = () => resolve(null);
+            } catch (e) { resolve(null); }
+          });
+        }
+        return this._db;
+      },
+      async _tx(mode, fn) {
+        const db = await this._open();
+        if (!db) return undefined;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction('blobs', mode);
+            const out = fn(tx.objectStore('blobs'));
+            tx.oncomplete = () => resolve(out);
+            tx.onerror = () => resolve(undefined);
+            tx.onabort = () => resolve(undefined);
+          } catch (e) { resolve(undefined); }
+        });
+      },
+      // Bring whatever an earlier attempt left into memory, once, so each
+      // lookup during the pull is a Map read rather than a transaction.
+      async load() {
+        if (this._loaded) return this._mem.size;
+        this._loaded = true;
+        const got = await this._tx('readonly', (store) => {
+          const r = { keys: null, values: null };
+          const k = store.getAllKeys();
+          const v = store.getAll();
+          k.onsuccess = () => { r.keys = k.result; };
+          v.onsuccess = () => { r.values = v.result; };
+          return r;
+        });
+        if (got && got.keys && got.values && got.keys.length === got.values.length) {
+          got.keys.forEach((sha, i) => { if (typeof got.values[i] === 'string' && !this._mem.has(sha)) this._mem.set(sha, got.values[i]); });
+        }
+        return this._mem.size;
+      },
+      async get(sha) { return this._mem.get(sha); },
+      // Not awaited on disk: the pull goes on reading while it is written.
+      async put(sha, text) {
+        this._mem.set(sha, text);
+        this._tx('readwrite', (store) => { store.put(text, sha); });
+      },
+      async clear() {
+        this._mem.clear();
+        await this._tx('readwrite', (store) => { store.clear(); });
+      },
+    };
 
     // HJSync is the stateful half: this device's settings, and the record of
     // what changed locally (sync_clock) that gives the merge its timestamps and
@@ -5025,9 +5133,18 @@
           positions: { reader: HJStore.get('positions') || {}, media: HJStore.get('media_positions') || {} },
         }, clock);
       },
+      // The first failure stops the other workers taking new items. Without
+      // that, a failed round kept spending requests in the background after
+      // it had already reported failing.
       async _mapLimit(items, limit, fn) {
         let next = 0;
-        const worker = async () => { while (next < items.length) { const i = next++; await fn(items[i], i); } };
+        let failed = false;
+        const worker = async () => {
+          while (!failed && next < items.length) {
+            const i = next++;
+            try { await fn(items[i], i); } catch (e) { failed = true; throw e; }
+          }
+        };
         await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
       },
 
@@ -5137,7 +5254,13 @@
           const skipped = r.skipped.length
             ? ` Skipped ${r.skipped.slice(0, 2).map(x => `${x.path} (${x.why})`).join(', ')}${r.skipped.length > 2 ? ` and ${r.skipped.length - 2} more` : ''}.`
             : '';
-          const message = head + waiting + skipped;
+          // A big read, or one that picked up after a stop, says so: that is
+          // how a first pull on a device shows it got the whole library.
+          const pr = r.progress;
+          let read = '';
+          if (pr && pr.reused) read = ` Read ${pr.done.toLocaleString()} files, ${pr.reused.toLocaleString()} of them kept from an earlier try.`;
+          else if (pr && pr.done >= 50) read = ` Read ${pr.done.toLocaleString()} files.`;
+          const message = head + waiting + skipped + read;
           this._setStatus({ state: pendingNow ? 'pending' : 'ok', message, pending: pendingNow });
           this._log(message);
           if (r.join) this._log(r.join.message);
@@ -5145,6 +5268,10 @@
         } catch (e) {
           let message = e.userMessage || `The ${verb.toLowerCase()} failed.`;
           if (!e.userMessage) console.error('HJ sync: failed', e);
+          // How far the read got. What it read is kept by SHA (HJBlobCache),
+          // so the next try asks only for the rest.
+          const pr = e && e.progress;
+          if (pr && pr.total) message += ` Stopped at ${pr.done.toLocaleString()} of ${pr.total.toLocaleString()} files; those are kept, so the next try reads only the rest.`;
           if (e.network) {
             const delay = this._scheduleRetry(opts);
             message += ` Trying again in ${delay < 60 ? delay + ' s' : delay / 60 + ' min'}.`;
@@ -5314,6 +5441,7 @@
         let remote = meta ? meta.shas : {};
         let treeSha = meta ? meta.tree : null;
         const fetched = {};
+        const progress = { done: 0, total: 0, reused: 0 };
         const folders = new Set();
         let rootChanged = false;
         if (!meta || meta.commit !== head) {
@@ -5358,8 +5486,24 @@
             const sp = `sources/${id}/state.json`;
             if (!live.has(id) && remote[sp] && !first.includes(sp)) first.push(sp);
           });
-          const fetchAll = (paths) => this._mapLimit(paths, 4, async (p) => { fetched[p] = await raw(remote[p]); });
-          this._setStatus({ state: 'syncing', message: `Reading ${first.length} changed file${first.length !== 1 ? 's' : ''}…` });
+          // Every read goes through the blob cache, so files an earlier attempt
+          // got are not asked for again, and the counts say how far this got.
+          // The total is an upper bound: a deleted source's text and notes are
+          // only read if the merge says it is live.
+          const upper = new Set([...first, ...need]).size;
+          progress.total = upper;
+          await HJBlobCache.load();
+          let shownAt = 0;
+          const show = (pr) => {
+            const now = Date.now();
+            if (pr.done < pr.total && now - shownAt < 400) return;
+            shownAt = now;
+            this._setStatus({ state: 'syncing', message: `Reading files from the repo: ${pr.done.toLocaleString()} of ${pr.total.toLocaleString()}…` });
+          };
+          const fetchAll = async (paths) => {
+            Object.assign(fetched, await HJSyncCore.readBlobs(paths, remote, { fetchRaw: raw, cache: HJBlobCache, limit: 4, progress, onProgress: show }));
+          };
+          show(progress);
           await fetchAll(first);
           const second = [];
           folders.forEach(id => {
@@ -5376,6 +5520,8 @@
               if (remote[p] && fetched[p] === undefined) second.push(p);
             });
           });
+          // Now the deleted sources are known, the total is exact.
+          progress.total = progress.done + second.length;
           await fetchAll(second);
         }
 
@@ -5442,7 +5588,9 @@
           initialisedAt: meta && meta.initialisedAt,
           lastPullAt: new Date().toISOString(),
         }).catch((e) => console.error('Failed to save sync state:', e));
-        return { counts: outcome.counts, skipped: outcome.skipped, pendingFolders, join, commit: head, tree: treeSha, remote, files, pending, after: outcome.after };
+        // Applied: what an earlier attempt left for this pull has done its job.
+        if (progress.done || HJBlobCache._mem.size) HJBlobCache.clear().catch(() => {});
+        return { counts: outcome.counts, skipped: outcome.skipped, pendingFolders, join, commit: head, tree: treeSha, remote, files, pending, after: outcome.after, progress };
       },
 
       // Merge what was read into the library. Synchronous on purpose — see above.
