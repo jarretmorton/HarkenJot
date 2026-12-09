@@ -1352,6 +1352,15 @@ link**) — so every tier, and the saved source, works from one string. The read
 renders extracted plain text with no anchors to jump to, so nothing wants the
 fragment back.
 
+**A list item is a paragraph** (v1.76.1). `extractArticleContent`'s first and best strategy collects
+prose blocks, and it used to collect only `<p>`. Nested bullets are usually written as bare
+`<li>text</li>` even when the top level is wrapped in `<p>`, so every sub-bullet was dropped — on
+LessWrong, whose `htmlBody` is exactly that shape, and on any other site. `extractParagraphs` now takes
+`p, li` in document order; an item's own text excludes its nested lists and paragraphs (they are
+collected in their own right), and each item ends on a full stop the way `markdownToReadableText`'s
+blocks do, or `splitIntoSentences` welds it onto the next. A short item that is nothing but a link is
+skipped as a share button or related rail.
+
 Rendered-markdown wrappers (`.prose` from Tailwind Typography, `.post-body`,
 `.markdown-body`, `[itemprop="articleBody"]`) sit in the content-selector list
 ahead of `article`/`main`. A framework or static-site blog (METR's among them)
