@@ -3114,7 +3114,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.76.0';
+    const APP_VERSION = '1.76.1';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -8840,13 +8840,44 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         // Helper: clean and collapse whitespace in extracted text
         const cleanText = (t) => t.replace(/\s+/g, ' ').replace(/\n+/g, ' ').replace(/\t+/g, ' ').trim();
 
-        // Helper: extract paragraph text from an element
+        // Helper: extract paragraph text from an element.
+        //
+        // List items count as paragraphs too. Only <p> used to be collected, so
+        // any bullet whose text sat directly in its <li> was dropped — and that
+        // is how nested lists are usually written, even when the top level is
+        // wrapped in <p>. LessWrong's htmlBody (`<li><p>Point</p><ul><li>sub
+        // point</li></ul></li>`) lost every sub-bullet this way. An item's own
+        // text is taken without its nested lists and paragraphs, which are
+        // collected in their own right, so document order comes out as item,
+        // then its sub-items.
+        //
+        // A list item ends on a full stop, as in markdownToReadableText:
+        // splitIntoSentences drops a trailing run with no terminal punctuation
+        // and welds an unterminated item onto the next one.
+        const TERMINAL_RE = /[.!?]["'’”)\]]?$/;
+        const terminate = (s) => TERMINAL_RE.test(s) ? s : s.replace(/[,;:]+$/, '') + '.';
         const extractParagraphs = (el) => {
-          const paras = el.querySelectorAll('p');
+          const blocks = el.querySelectorAll('p, li');
           let result = '';
-          paras.forEach(p => {
-            const pText = p.textContent.trim();
-            if (pText.length > 10) result += pText + ' ';
+          blocks.forEach(node => {
+            if (node.tagName === 'P') {
+              const pText = node.textContent.replace(/\s+/g, ' ').trim();
+              // The 10-char floor keeps stray captions out of prose; a list
+              // item is allowed to be one word ("Cameras").
+              const inItem = !!node.closest('li');
+              if (pText.length < (inItem ? 2 : 11)) return;
+              result += (inItem ? terminate(pText) : pText) + ' ';
+              return;
+            }
+            const own = node.cloneNode(true);
+            own.querySelectorAll('p, ul, ol').forEach(child => child.remove());
+            const liText = own.textContent.replace(/\s+/g, ' ').trim();
+            if (liText.length < 2) return;
+            // A short item that is nothing but a link is a share button or a
+            // "related" rail that slipped past the link-farm pass, not prose.
+            const linkText = Array.from(own.querySelectorAll('a')).map(a => a.textContent).join('').replace(/\s+/g, ' ').trim();
+            if (linkText === liText && liText.length < 40) return;
+            result += terminate(liText) + ' ';
           });
           return result;
         };
