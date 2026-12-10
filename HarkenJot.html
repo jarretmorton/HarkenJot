@@ -3114,7 +3114,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.76.1';
+    const APP_VERSION = '1.76.2';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -12150,6 +12150,15 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
     });
 
     // Media View Component
+    // Local audio files picked this session, by source id. MediaView is keyed
+    // on currentSource, so picking a file — which adds a source and makes it
+    // current — remounts the view and drops the URL it had just made. Without
+    // a saved file handle (no File System Access API: every Android browser)
+    // the remounted view then asked for the file again. Kept outside the
+    // component so it survives that remount and later source switches. The
+    // File, not its URL: a MediaSource URL is good for one audio element.
+    const localAudioSessionFiles = new Map();
+
     const MediaView = React.forwardRef(({ currentSource, setCurrentSource, addSource, fillSourceMedia, updateSource, addNote, notes, sources, showToast, setActiveTab, carMode, setCarMode, isMobileDevice, pendingNotebookLMModal, setPendingNotebookLMModal, checkDuplicateBeforeLoad, recordFailedLink, retryLink, onRetryConsumed, selectedVoiceURI, volume, setVolume }, ref) => {
       const [url, setUrl] = useState('');
       const [isPlaying, setIsPlaying] = useState(false);
@@ -12270,6 +12279,25 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           // Check if audioUrl is missing (older sources might not have it)
           if (!currentSource.audioUrl) {
             if (currentSource.localFile) {
+              // Picked earlier this session (this view remounted since): play it.
+              const sessionFile = localAudioSessionFiles.get(currentSource.id);
+              if (sessionFile) {
+                setVideoId(null);
+                setXVideo(null);
+                setArtworkFailed(false);
+                setNeedsFileRelink(false);
+                setPodcastAudio({ audioUrl: '', title: currentSource.title, showName: '', artworkUrl: currentSource.artworkUrl || '', link: '' });
+                processLocalAudioFile(sessionFile).then(blobUrl => {
+                  activeBlobUrlsRef.current.add(blobUrl);
+                  setNeedsFileRelink(false);
+                  setPodcastAudio(prev => prev && ({ ...prev, audioUrl: blobUrl }));
+                }).catch(e => {
+                  console.warn('Local audio from this session could not be reopened:', e);
+                  localAudioSessionFiles.delete(currentSource.id);
+                  setNeedsFileRelink(true);
+                });
+                return;
+              }
               // Local-file audio isn't stored in the sources JSON. Show the
               // placeholder, then try to reconnect via the saved file handle so
               // the file plays again without re-picking it.
@@ -12286,6 +12314,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                       const file = await handle.getFile();
                       const blobUrl = await processLocalAudioFile(file);
                       activeBlobUrlsRef.current.add(blobUrl);
+                      localAudioSessionFiles.set(src.id, file);
                       setHasStoredHandle(false);
                       setNeedsFileRelink(false);
                       setPodcastAudio(prev => ({ ...prev, audioUrl: blobUrl }));
@@ -14046,6 +14075,43 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         return extMap[ext] || file.type || 'application/octet-stream';
       };
 
+      // Whether an MP4 is fragmented: a top-level 'moof', or an 'mvex' inside
+      // 'moov' (which announces fragments). Walks box headers with small slices,
+      // so a moov placed after a 15 MB mdat costs one header read, not the file.
+      const isFragmentedMp4 = async (file) => {
+        try {
+          const readU32 = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+          const boxAt = async (off, end) => {
+            if (off + 8 > end) return null;
+            const h = new Uint8Array(await file.slice(off, off + 16).arrayBuffer());
+            let size = readU32(h, 0), hdr = 8;
+            const type = String.fromCharCode(h[4], h[5], h[6], h[7]);
+            if (size === 1) { size = readU32(h, 8) * 4294967296 + readU32(h, 12); hdr = 16; }
+            else if (size === 0) size = end - off;
+            return size < hdr ? null : { type, size, hdr };
+          };
+          let off = 0;
+          for (let i = 0; i < 64; i++) {
+            const box = await boxAt(off, file.size);
+            if (!box) break;
+            if (box.type === 'moof') return true;
+            if (box.type === 'moov') {
+              const end = Math.min(off + box.size, file.size);
+              let c = off + box.hdr;
+              for (let j = 0; j < 64; j++) {
+                const child = await boxAt(c, end);
+                if (!child) break;
+                if (child.type === 'mvex') return true;
+                c += child.size;
+              }
+              return false;
+            }
+            off += box.size;
+          }
+        } catch (e) { console.warn('MP4 fragment check failed:', e); }
+        return false;
+      };
+
       // Process a local audio file for playback using MediaSource Extensions (MSE).
       // Mobile Android Chrome/Edge rejects regular blob URLs for audio with
       // MEDIA_ERR_SRC_NOT_SUPPORTED. MSE feeds audio data through the browser's
@@ -14058,11 +14124,22 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         // non-dash MP4 blob URLs fine — so both can stream straight from disk via
         // a File-backed object URL (no full read, no in-memory copy; a moved/
         // deleted file surfaces through the existing relink banner). Dash-brand
-        // files (NotebookLM exports) and MP4 on mobile keep the buffer path below.
+        // files (older NotebookLM exports) and fragmented MP4 on mobile keep the
+        // buffer path below.
         const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
         const isMp4 = header[4] === 0x66 && header[5] === 0x74 && header[6] === 0x79 && header[7] === 0x70; // 'ftyp'
         const isDashBrand = isMp4 && header[8] === 0x64 && header[9] === 0x61 && header[10] === 0x73 && header[11] === 0x68; // 'dash'
         if (!isDashBrand && (!isMp4 || !isMobileDevice)) {
+          return URL.createObjectURL(file);
+        }
+        // MSE only accepts *fragmented* MP4. Since late 2026 Gemini Notebook
+        // exports a plain M4A (brand 'M4A ', moov + mdat, a C2PA 'uuid' box up
+        // front) instead of the old fragmented 'dash' file, and MSE rejects it
+        // ("Detected unfragmented MP4") — so on a phone nothing played. An
+        // unfragmented MP4 plays from an ordinary file URL, so only fragmented
+        // ones take the MSE path below.
+        if (!await isFragmentedMp4(file)) {
+          console.log('[HJ:audio] Local MP4 is not fragmented; playing it from a file URL, not MSE', { name: file.name });
           return URL.createObjectURL(file);
         }
 
@@ -14200,6 +14277,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           localFile: true,
           fileName: file.name,
         });
+        localAudioSessionFiles.set(newSource.id, file);
         // Persist the file handle so the file reconnects automatically on reload.
         if (handle) HJStore.putAudioHandle(newSource.id, handle).catch(() => {});
         // Mark as already initialized so useEffect doesn't overwrite podcastAudio
@@ -14234,6 +14312,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
               const file = await handle.getFile();
               const blobUrl = await processLocalAudioFile(file);
               activeBlobUrlsRef.current.add(blobUrl);
+              localAudioSessionFiles.set(currentSource.id, file);
               setPodcastAudio(prev => ({ ...prev, audioUrl: blobUrl }));
               setNeedsFileRelink(false);
               showToast('Audio file reconnected');
@@ -14251,6 +14330,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         if (!picked) return;
         const blobUrl = await processLocalAudioFile(picked.file);
         activeBlobUrlsRef.current.add(blobUrl);
+        localAudioSessionFiles.set(currentSource.id, picked.file);
         if (picked.handle) HJStore.putAudioHandle(currentSource.id, picked.handle).catch(() => {});
         updateSource(currentSource.id, { audioUrl: '' }); // Keep localStorage small
         setPodcastAudio(prev => ({ ...prev, audioUrl: blobUrl }));
@@ -15727,6 +15807,9 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                   }
                 }}
                 onError={(e) => {
+                  // An empty src is a local file still being opened, not a failure:
+                  // the placeholder renders before its URL exists.
+                  if (!e.target.getAttribute('src')) return;
                   const error = e.target.error;
                   const codeDesc = { 1: 'aborted', 2: 'network error', 3: 'decode error', 4: 'format not supported' }[error?.code] || 'unknown error';
                   console.error('Audio load error:', error?.code, codeDesc, error);

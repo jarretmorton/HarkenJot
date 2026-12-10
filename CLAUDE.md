@@ -635,6 +635,26 @@ wrapped onto several lines; `width: max-content` fixes that.
 undo toasts cancel it too); before, a toast shown shortly after another was hidden by the older
 toast's timer, sometimes within milliseconds.
 
+### Local audio files
+
+Local audio (Gemini Notebook exports, mostly) is played from an object URL made by
+`processLocalAudioFile`. Two things to know before changing it:
+
+- **Only a fragmented MP4 goes through MediaSource Extensions** (v1.76.2). MSE was added for the
+  old Gemini Notebook export, a fragmented MP4 with the `dash` brand that a phone would not play
+  from a plain blob URL, and every MP4 on a phone was sent through it. Since late 2026 the export is
+  a plain M4A instead (brand `M4A `, `moov` + `mdat`, a C2PA `uuid` box ahead of `moov`), and MSE
+  refuses any MP4 without fragments ("Detected unfragmented MP4"), so on a phone nothing played.
+  `isFragmentedMp4` walks the box headers with small slices (a top-level `moof`, or `mvex` inside
+  `moov`); anything else plays from `URL.createObjectURL(file)`, which streams from disk.
+- **The picked `File` is kept for the session** in `localAudioSessionFiles` (top level, by source
+  id). Picking a file adds a source and makes it current, and MediaView is keyed on `currentSource`,
+  so the view remounts and loses the URL it just made. Desktop got the file back through its saved
+  handle, but Android has no File System Access API, so it showed **Re-link file** straight after
+  the pick. The File is kept rather than its URL because a MediaSource URL serves one `<audio>`
+  element. The audio element's `onError` ignores an empty `src`: that is the placeholder shown while
+  a URL is being made, not a missing file.
+
 ### Saving a link that failed to load
 
 A URL typed into the reader or player used to live only in that view's input box.
@@ -1630,6 +1650,7 @@ routine.
 - **GitHub READMEs**: `parseGitHubUrl` / `markdownToReadableText` (line 5089) plus the Strategy 0 block in `fetchArticleFromUrl`
 - **Media/podcast/X.com/local-audio functionality**: `MediaView` (line 10669)
 - **Gemini Notebook linking**: `NotebookLMModal` (line 6701); URL validation via `NOTEBOOK_URL_RE` (line 3475)
+- **Local audio playback**: `isFragmentedMp4` / `processLocalAudioFile` / `localAudioSessionFiles` in and above `MediaView` (see **Local audio files**)
 - **Logged (copiedAt)**: `logSources` / `unlogSource` in `App`, the log offer and filter groups in `LibraryView`, the `copiedAt` lines in `LIBRARY_REPO_README`
 - **Copy format**: `formatSourceForCopy` / `formatNoteForCopy` / `formatSourceHeader` (top level, between the `HJCOPY` markers); checked by `tests/copy-format.test.mjs`
 - **Library toolbar, copy selection, Unloaded links panel**: `LibraryView` (line 14696); backup and restore live in `SettingsView` (`backupNow`, `restoreFromBackup`), and the export itself is `downloadLibraryBackup` (line 4946)
