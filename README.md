@@ -17,6 +17,7 @@ HarkenJot is a self-contained note-taking web application for capturing notes wh
 - **Text-to-Speech Reader** — Have articles and PDFs read aloud with sentence highlighting, speed control, a choice of voice (or accent, on Android), and auto-scroll
 - **Timestamped Notes** — Notes are linked to playback position (media) or sentence position (text), so you can jump back to context
 - **Library Management** — Browse, search and filter your sources, and copy the ones you pick — with their notes — as a Markdown list with clickable links, ready to paste into a notes file. Mark what you've copied to your tracker as **Logged**, and filter for what isn't logged yet. The notes panel copies the open source with all its notes in the same format
+- **Links to a Source** — `HarkenJot.html#source=<id>` opens that source from your library, for home-screen widgets and shortcuts. The id is the source's folder name in the sync repo
 - **Unloaded Links** — A link that fails to load is kept instead of lost. The library lists it with where the load gave up and a copyable report of the attempt, plus one-tap retry — worth trying, since most of these failures are free proxies and archives being temporarily unavailable rather than anything permanent
 - **Car Mode** — Simplified, large-button interface for hands-free use while driving, with Volume Up / Down buttons that trim the app's volume below the phone's media volume
 - **Light and Dark Themes** — Light, Dark, or follow the system, chosen per device in Settings

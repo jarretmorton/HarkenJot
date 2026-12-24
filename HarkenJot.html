@@ -3114,7 +3114,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.76.2';
+    const APP_VERSION = '1.77.0';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -6750,6 +6750,28 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       return source ? { tab: s.tab, source } : null;
     }
 
+    // Which tab a source opens in.
+    function tabForSource(source) {
+      return source.type === 'youtube' || source.type === 'podcast' || source.type === 'xvideo' ? 'media' : 'reader';
+    }
+
+    // A link can name the library source to open: HarkenJot.html#source=<id>.
+    // It is a fragment so the id is never sent to the server.
+    function getLinkedSourceId() {
+      const m = /^#source=([^&]+)/.exec(location.hash);
+      if (!m) return null;
+      try { return decodeURIComponent(m[1]); } catch (e) { return null; }
+    }
+    // Once read, the id comes out of the address: a reload then restores the
+    // session as usual, and the same link followed again is a new hashchange.
+    function clearLinkedSource(state) {
+      try {
+        history.replaceState(state, '', location.pathname + location.search);
+      } catch (e) {
+        history.replaceState(state, ''); // opened as a file, where the address can't be rewritten
+      }
+    }
+
     // Theme preference: 'light' | 'dark' | 'system'. Per device, in localStorage
     // only (like the sync config) — the <head> script reads it before first paint,
     // which HJStore's async hydration would be too late for.
@@ -6775,7 +6797,15 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       // Pages booted in the background (visibilityState 'hidden' at load — e.g.
       // Edge/Chrome Android tab preload or startup boost) must not consume the
       // saved session yet; for those the restore is deferred until first shown.
-      const [restoredSession] = useState(() => (document.visibilityState === 'visible' ? getRestorableSession() : null));
+      // A link that names a source beats the saved session.
+      const [linkedAtStart] = useState(getLinkedSourceId);
+      const [restoredSession] = useState(() => {
+        if (linkedAtStart) {
+          const source = (HJStore.get('sources') || []).find(x => x.id === linkedAtStart);
+          return source ? { tab: tabForSource(source), source } : null;
+        }
+        return document.visibilityState === 'visible' ? getRestorableSession() : null;
+      });
       const [activeTab, setActiveTab] = useState(restoredSession ? restoredSession.tab : 'library');
       // Re-sorted by date on load, so a library left out of order (a pull before
       // v1.75.2 that moved several sources at once) fixes itself. Done here
@@ -6868,6 +6898,11 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       const latestRef = useRef(null);
       latestRef.current = { sources, notes, failedLinks, currentSourceId: currentSource?.id ?? null };
       const [syncStatus, setSyncStatus] = useState(() => HJSync.status());
+      // The id of a linked source this library doesn't hold yet, while a sync
+      // looks for it: { id, looked }.
+      const [pendingLink, setPendingLink] = useState(() => (linkedAtStart && !restoredSession ? { id: linkedAtStart, looked: false } : null));
+      const pendingLinkRef = useRef(null);
+      pendingLinkRef.current = pendingLink;
 
       // Tab navigation with browser history support
       const changeTab = useCallback((tab) => {
@@ -6879,7 +6914,8 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       // When a session was restored, keep library as the base entry so the
       // back button returns there (same shape as opening a source manually).
       useEffect(() => {
-        history.replaceState({ tab: 'library' }, '');
+        if (linkedAtStart) clearLinkedSource({ tab: 'library' });
+        else history.replaceState({ tab: 'library' }, '');
         if (restoredSession) history.pushState({ tab: restoredSession.tab }, '');
         const handlePopState = (event) => {
           setActiveTab(event.state?.tab || 'library');
@@ -6982,7 +7018,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
               // preloaded — re-read from IDB before deciding what to restore.
               HJStore.refresh('session').then(() => {
                 const s = getRestorableSession();
-                if (s && sessionStateRef.current.sourceId == null && sessionStateRef.current.tab === 'library') {
+                if (s && !pendingLinkRef.current && sessionStateRef.current.sourceId == null && sessionStateRef.current.tab === 'library') {
                   setCurrentSource(s.source);
                   setActiveTab(s.tab);
                   history.pushState({ tab: s.tab }, '');
@@ -7040,6 +7076,54 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       }, []);
 
       const runSync = useCallback((opts = {}) => HJSync.pull({ ...opts, getLocal: () => latestRef.current, apply: applyPulled }), [applyPulled]);
+
+      // A source link followed while the app is already open. The library is
+      // the entry underneath, as when a source is opened by hand.
+      useEffect(() => {
+        const onHashChange = () => {
+          const id = getLinkedSourceId();
+          if (!id) return;
+          clearLinkedSource({ tab: 'library' });
+          const source = latestRef.current.sources.find(x => x.id === id);
+          if (!source) {
+            setActiveTab('library');
+            setPendingLink({ id, looked: false });
+            return;
+          }
+          setPendingLink(null);
+          // Already open: just show it. Setting it again would reset the view.
+          if (latestRef.current.currentSourceId !== id) setCurrentSource(source);
+          setCarMode(false);
+          changeTab(tabForSource(source));
+        };
+        window.addEventListener('hashchange', onHashChange);
+        return () => window.removeEventListener('hashchange', onHashChange);
+      }, []);
+
+      // A linked source that isn't here may only be waiting in the repo, so
+      // one sync looks for it before the link is given up on.
+      useEffect(() => {
+        if (!pendingLink || pendingLink.looked) return;
+        const looked = () => setPendingLink(prev => (prev && prev.id === pendingLink.id ? { ...prev, looked: true } : prev));
+        if (!HJSync.isConfigured() || HJSync.mode() === 'off') { looked(); return; }
+        showToast('Looking for that source in the repo…');
+        runSync().then(looked, looked);
+      }, [pendingLink]);
+      useEffect(() => {
+        if (!pendingLink) return;
+        if (activeTab !== 'library') { setPendingLink(null); return; } // moved on meanwhile: don't pull them back
+        const source = sources.find(x => x.id === pendingLink.id);
+        if (source) {
+          setPendingLink(null);
+          setCurrentSource(source);
+          changeTab(tabForSource(source));
+        } else if (pendingLink.looked) {
+          setPendingLink(null);
+          showToast(HJSync.isConfigured() && HJSync.mode() !== 'off'
+            ? 'That source hasn’t reached this device. Check that it has synced, then try the link again.'
+            : 'That source isn’t in this browser’s library.');
+        }
+      }, [pendingLink, sources, activeTab]);
 
       // In Sync mode an edit goes up a minute after the last one, so a burst
       // of notes is one commit rather than one each.
@@ -7613,11 +7697,11 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                   setFailedLinks={setFailedLinks}
                   setCurrentSource={(source) => {
                     setCurrentSource(source);
-                    changeTab(source.type === 'youtube' || source.type === 'podcast' || source.type === 'xvideo' ? 'media' : 'reader');
+                    changeTab(tabForSource(source));
                   }}
                   openSourceWithNotes={(source) => {
                     setCurrentSource(source);
-                    changeTab(source.type === 'youtube' || source.type === 'podcast' || source.type === 'xvideo' ? 'media' : 'reader');
+                    changeTab(tabForSource(source));
                     // Delay sidebar open to run after the useEffect that closes sidebar on tab change
                     setTimeout(() => setSidebarOpen(true), 0);
                   }}

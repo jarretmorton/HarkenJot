@@ -225,7 +225,8 @@ All state lives in the `App` component via `useState` hooks. There is no externa
 - `carMode` — Simplified large-button UI mode. In car mode the 2x2 button grid is
   **Volume Up / Voice / Volume Down / Car**; Type and Search are deliberately hidden
   there (they need the keyboard and a steady eye) and return the moment you leave it
-- `restoredSession` — Last tab/source restored from the persisted `session` key on startup
+- `restoredSession` — Last tab/source restored from the persisted `session` key on startup, or the source a link named (see **Links to a source**)
+- `pendingLink` — A linked source this library doesn't hold yet, while one sync looks for it
 - `selectedVoiceURI` — Global TTS voice preference (`null` = auto-select best voice)
 - `volume` — Global playback volume, 0-1 (see **In-app volume** below)
 - `toast` / `undoData` — Toast notification state and pending undo payload
@@ -552,6 +553,24 @@ link that failed to load** for what `stage` and `trace` carry.
 - CORS fetch uses a chain of proxy fallbacks
 - Speech recognition falls back from Web Speech API to Whisper
 - User-facing errors shown via the `Toast` component
+
+### Links to a source
+
+`HarkenJot.html#source=<id>` opens that library source, in the Player or the Reader as a tap in the
+Library would (v1.77.0). The id is the source's own, the same as its folder in the sync repo. It was
+added for a home-screen widget that lists unfinished sources, but any link works.
+
+- **It is a fragment, not a query,** so the id never reaches the server, and following a link while the
+  app is open is a `hashchange` rather than a reload.
+- **The id is cleared from the address once read** (`clearLinkedSource`). A reload then restores the
+  session as usual, and following the same link again fires `hashchange` again.
+- **On start a link beats the saved session.** While open, a link to the source already open only
+  switches tabs: setting `currentSource` again would reset its view.
+- **A source that isn't here gets one sync** (`pendingLink`), since an agent may have just added it. The
+  Library shows meanwhile. If the user moves to another tab first, the link is dropped rather than
+  pulling them back. If the sync doesn't bring it, a toast says so.
+
+The library belongs to one browser, so a link opened in a different browser finds nothing.
 
 ### Library toolbar and copying
 
