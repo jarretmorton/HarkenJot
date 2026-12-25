@@ -644,13 +644,6 @@ repo is set, which Settings can explain in place.
 calls `location.reload()`, so a new version arrives without closing the app. It is the same banner rule
 as the other apps on this origin. Its children are spans, because a button holds phrasing content only.
 
-**On a phone the brand row scrolls away** (v1.81.0), as DinnerCart's does, and the tabs stay. The page
-never scrolls (each view has its own scroller), so App's `brandHidden` watches scrolls inside
-`.main-content` in the capture phase: past 48px down it folds the logo row and the gear away, and back at
-the top it brings them back. A scroller must be at least 160px taller than its box, or hiding the brand
-(which makes it taller) could bring it straight back. Only at 640px and narrower, where the header stacks;
-`--header-bottom` follows it, so the notes panel moves up too.
-
 **The gear toggles Settings.** A second press goes `history.back()`: opening Settings pushed a history
 entry, so back lands on whichever tab it came from, and the browser's own Back agrees with it.
 

@@ -2908,41 +2908,6 @@
         height: 34px;
       }
 
-      /* Scrolled down, the brand row and its gear fold away and the tabs stay
-         (App's brandHidden). visibility waits for the fade, so nothing hidden
-         can still be tapped or focused. */
-      .header {
-        transition: gap 0.2s ease;
-      }
-
-      .header .logo {
-        max-height: 80px;
-        transition: max-height 0.2s ease, opacity 0.2s ease, visibility 0s;
-      }
-
-      .header .settings-button {
-        transition: all 0.2s ease, visibility 0s;
-      }
-
-      .header.brand-hidden {
-        gap: 0;
-      }
-
-      .header.brand-hidden .logo {
-        max-height: 0;
-        overflow: hidden;
-        opacity: 0;
-        visibility: hidden;
-        transition: max-height 0.2s ease, opacity 0.2s ease, visibility 0s 0.2s;
-      }
-
-      .header.brand-hidden .settings-button {
-        opacity: 0;
-        transform: translateY(-150%);
-        visibility: hidden;
-        transition: all 0.2s ease, visibility 0s 0.2s;
-      }
-
       .library-actions {
         justify-content: stretch;
       }
@@ -3177,7 +3142,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.81.0';
+    const APP_VERSION = '1.81.1';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -7006,31 +6971,6 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         };
       }, []);
 
-      // On a phone the brand row scrolls away while the tabs stay pinned, as in
-      // DinnerCart. The page itself never scrolls (each view has its own scroller),
-      // so this watches scrolls inside .main-content: down past 48px hides the brand
-      // and the gear, back at the top shows them. The second test keeps a list only
-      // just taller than the screen from flickering, since hiding the brand makes
-      // the scroller taller.
-      const [brandHidden, setBrandHidden] = useState(false);
-      useEffect(() => {
-        if (!window.matchMedia) return;
-        const phone = window.matchMedia('(max-width: 640px)');
-        const onScroll = (e) => {
-          const t = e.target;
-          if (!phone.matches || !(t instanceof Element) || t.matches('textarea, input') || !t.closest('.main-content')) return;
-          if (t.scrollTop <= 4) setBrandHidden(false);
-          else if (t.scrollTop > 48 && t.scrollHeight - t.clientHeight > 160) setBrandHidden(true);
-        };
-        const onWidth = () => { if (!phone.matches) setBrandHidden(false); };
-        document.addEventListener('scroll', onScroll, { capture: true, passive: true });
-        if (phone.addEventListener) phone.addEventListener('change', onWidth);
-        return () => {
-          document.removeEventListener('scroll', onScroll, { capture: true });
-          if (phone.removeEventListener) phone.removeEventListener('change', onWidth);
-        };
-      }, []);
-
       const [themePref, setThemePref] = useState(readThemePref);
       useEffect(() => {
         applyTheme(themePref);
@@ -7767,7 +7707,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
 
       return (
         <div className="app-container">
-          <header className={`header${brandHidden ? ' brand-hidden' : ''}`} ref={headerRef}>
+          <header className="header" ref={headerRef}>
             {/* Tapping the logo, name or version reloads, so a new version arrives
                 without closing the app. Spans, not divs: a button holds phrasing content. */}
             <button type="button" className="logo" onClick={() => window.location.reload()}
