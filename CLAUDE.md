@@ -265,12 +265,13 @@ the user actually used last.
 | `sync_clock` | `harkenjot_sync_clock` | GitHub sync's record of local changes — per-field and per-note timestamps, and tombstones for deletes. Absent until a sync repo is configured (see **GitHub sync**) |
 | `sync_meta` | `harkenjot_sync_meta` | GitHub sync's view of the repo as of the last pull or Initialize: repo, branch and commit; the repo's blob SHA per file (`shas`); this device's SHA per file then (`localShas`); the paths this device has that the repo doesn't (`pending`); the positions as last synced (`positions`) |
 
-Five keys live in `localStorage` only, never in `HJStore`, and are never exported:
+Six keys live in `localStorage` only, never in `HJStore`, and are never exported:
 
 - `harkenjot_theme` — this device's theme preference (absent means `system`);
 
 - `harkenjot_sync_config` — this device's sync settings, including the mode;
 - `harkenjot_gh_token` — the GitHub token;
+- `harkenjot_widget_send` — whether this device hands its list to DroidWidgets, and the list last sent;
 - `harkenjot_last_backup` — when this device last downloaded a library backup;
 - `harkenjot_sync_log` — the last 20 sync events, shown in Settings.
 
@@ -574,23 +575,24 @@ added for a home-screen widget that lists unfinished sources, but any link works
 
 The library belongs to one browser, so a link opened in a different browser finds nothing.
 
-### The Home screen widget's file
+### The Home screen widget's list
 
-Settings → **Home screen widget** (Android only, v1.78.0) keeps a small JSON file in phone storage that a
-widget app reads, so the widget needs no GitHub token and no internet. Android lets no app read a web app's
-own storage, which is why a file is needed at all.
+Settings → **Home screen widget** (Android only) hands the unfinished sources to the **DroidWidgets** app
+(`jarretmorton/DroidWidgets`), whose widget shows them. No token and no network: Android lets no app read a
+web app's own storage, so HarkenJot opens an `intent://harkenjot?d=<base64url JSON>` link, and DroidWidgets'
+receiver saves the list and closes at once.
 
 - **`buildWidgetList(sources)`** (pure, between the `HJWIDGET` markers) is the whole content: unfinished
   sources, in progress first, 100 at most, each with `id`, `title`, `type`, `status` and `from` (show, channel
-  or site). Never add notes or text: other apps with storage access can read the file. A widget row opens
-  `HarkenJot.html#source=<id>`.
-- **`HJWidgetFile`** holds the `FileSystemFileHandle` in its own database (`harkenjot-widget`), never `HJStore`
-  (not cloneable to JSON, and it would reach backups). It writes on every open, 1.5 s after the library
-  changes, and when the app is hidden with a write waiting. It only writes when the list changed, except on open.
-- **It can only write while the app is open.** A source an agent adds to the repo reaches the file the next time
-  the app syncs.
-- **Permission may lapse.** `queryPermission` that isn't `granted` sets the status to `ask`, and Settings shows
-  **Allow saving**, since asking needs a tap. It never asks unprompted.
+  or site). Never add notes or text. DroidWidgets checks `app` and `schema`; change them together. A widget
+  row opens `HarkenJot.html#source=<id>`.
+- **Chrome opens another app only on a tap,** so App sends a changed list 400 ms after a tap **in the Library**,
+  never while a field has focus, a dialog is open or something is read aloud: the phone switches apps for a moment.
+- **It must be a main-frame link.** Chrome ignores an app link set as an iframe's `src`. That fires
+  `beforeunload` although the page stays, so `HJWidgetSend.leaving` stops the reader's handler from cancelling TTS.
+- **The page can't tell whether it arrived.** `Turn on` and `Send now` add `say=1`, and DroidWidgets shows a message.
+- **A file in phone storage was tried first (v1.78.0) and does not work:** Chrome on Android drops a file's
+  write permission whenever the app is closed, installed or not. Don't propose it again without checking that.
 
 ### Library toolbar and copying
 
@@ -1694,7 +1696,7 @@ routine.
 - **Copy format**: `formatSourceForCopy` / `formatNoteForCopy` / `formatSourceHeader` (top level, between the `HJCOPY` markers); checked by `tests/copy-format.test.mjs`
 - **Library toolbar, copy selection, Unloaded links panel**: `LibraryView` (line 14696); backup and restore live in `SettingsView` (`backupNow`, `restoreFromBackup`), and the export itself is `downloadLibraryBackup` (line 4946)
 - **Settings page**: `SettingsView` (line 14368)
-- **Home screen widget file**: `buildWidgetList` / `HJWidgetFile` (above `HJBlobCache`), `WidgetFileCard` (above `SettingsView`), and the two widget effects in `App`
+- **Home screen widget**: `buildWidgetList` / `HJWidgetSend` (above `HJBlobCache`), `WidgetSendCard` (above `SettingsView`), and the click listener in `App`
 - **Theme / dark mode**: the `<head>` theme script, the `:root[data-theme="dark"]` CSS block, and `readThemePref`/`applyTheme` above `App`
 - **GitHub sync**: `HJSyncCore` formats and merges (line 3796), `HJSync` settings, change recorder and GitHub client (line 4111), pull (line 4463), the agent README `LIBRARY_REPO_README` (line 4887), and in App the `HJSync.record*` calls in the persist effects plus `applyPulled` / `runSync`
 - **Failed-link capture**: `recordFailedLink`/`dropFailedLink` in `App`, `linkTrace` + `formatFailedLinkReport` at top level, and the `failed(…)`/`failedLoad(…)` helpers inside `fetchArticleFromUrl` and `MediaView`
