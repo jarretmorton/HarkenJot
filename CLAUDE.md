@@ -586,11 +586,15 @@ receiver saves the list and closes at once.
   sources, in progress first, 100 at most, each with `id`, `title`, `type`, `status` and `from` (show, channel
   or site). Never add notes or text. DroidWidgets checks `app` and `schema`; change them together. A widget
   row opens `HarkenJot.html#source=<id>`.
-- **Chrome opens another app only on a tap,** so App sends a changed list 400 ms after a tap **in the Library**,
+- **Chrome opens another app only on a tap,** so App sends a changed list 700 ms after a tap **in the Library**,
   never while a field has focus, a dialog is open or something is read aloud: the phone switches apps for a moment.
 - **It must be a main-frame link.** Chrome ignores an app link set as an iframe's `src`. That fires
   `beforeunload` although the page stays, so `HJWidgetSend.leaving` stops the reader's handler from cancelling TTS.
-- **The page can't tell whether it arrived.** `Turn on` and `Send now` add `say=1`, and DroidWidgets shows a message.
+- **Chrome drops the link silently if its window isn't quite back in front,** as just after the last handover (seen on
+  an Android 15 emulator; v1.79.0 lost quick changes that way, because it counted every try as sent). The page loses
+  focus only when the other app really opens, so `send` counts a list as sent on `blur` within 3 s. App waits a second
+  after `focus` comes back, and tries a missed list again: up to 3 times, while the tap still counts, then on later taps.
+- **The page can't tell more than that.** `Turn on` and `Send now` add `say=1`, and DroidWidgets shows a message.
 - **A file in phone storage was tried first (v1.78.0) and does not work:** Chrome on Android drops a file's
   write permission whenever the app is closed, installed or not. Don't propose it again without checking that.
 
