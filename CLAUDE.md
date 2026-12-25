@@ -25,6 +25,7 @@ tests/copy-format.test.mjs  # Node checks for the copy format (sliced out of Har
 tests/sync-repo-name.test.mjs  # Node checks for sync's repo-name matching (sliced out of HJSyncCore)
 tests/markdown-text.test.mjs  # Node checks for markdownToReadableText's line joining (between the HJMD markers)
 tests/library-order.test.mjs  # Node checks that a pull and the load-time sort keep sources newest first (sliced out of HJSyncCore)
+tests/widget-list.test.mjs  # Node checks for the Home screen widget's list (buildWidgetList, between the HJWIDGET markers)
 tests/resumable-pull.test.mjs  # Node checks that a pull stopped partway resumes from the blob cache (HJSyncCore.readBlobs)
 apple-touch-icon.png    # 180×180 iOS home-screen icon (full bleed)
 icon-android-192.png    # Android / PWA icon (padded + badge-aware)
@@ -492,7 +493,8 @@ DOM, storage and network calls so it keeps working. `node tests/sync-repo-name.t
 `HJSyncCore` the same way and checks `sameRepo`; `node tests/library-order.test.mjs` slices it too and
 checks library order (`patchSources`, `sortSourcesByDate`); `node tests/resumable-pull.test.mjs` slices it
 and checks `readBlobs` (a stopped read resumes from the cache, and a flaky 2,525-file read fits one
-hour's GitHub limit). `node tests/markdown-text.test.mjs` slices
+hour's GitHub limit). `node tests/widget-list.test.mjs` slices
+`buildWidgetList` between the `HJWIDGET` markers and checks its order, names and cap. `node tests/markdown-text.test.mjs` slices
 `markdownToReadableText` between the `HJMD` markers (with `decodeEntities` stubbed, since the app's
 uses a DOM textarea) and checks how wrapped lines join.
 
@@ -571,6 +573,24 @@ added for a home-screen widget that lists unfinished sources, but any link works
   pulling them back. If the sync doesn't bring it, a toast says so.
 
 The library belongs to one browser, so a link opened in a different browser finds nothing.
+
+### The Home screen widget's file
+
+Settings → **Home screen widget** (Android only, v1.78.0) keeps a small JSON file in phone storage that a
+widget app reads, so the widget needs no GitHub token and no internet. Android lets no app read a web app's
+own storage, which is why a file is needed at all.
+
+- **`buildWidgetList(sources)`** (pure, between the `HJWIDGET` markers) is the whole content: unfinished
+  sources, in progress first, 100 at most, each with `id`, `title`, `type`, `status` and `from` (show, channel
+  or site). Never add notes or text: other apps with storage access can read the file. A widget row opens
+  `HarkenJot.html#source=<id>`.
+- **`HJWidgetFile`** holds the `FileSystemFileHandle` in its own database (`harkenjot-widget`), never `HJStore`
+  (not cloneable to JSON, and it would reach backups). It writes on every open, 1.5 s after the library
+  changes, and when the app is hidden with a write waiting. It only writes when the list changed, except on open.
+- **It can only write while the app is open.** A source an agent adds to the repo reaches the file the next time
+  the app syncs.
+- **Permission may lapse.** `queryPermission` that isn't `granted` sets the status to `ask`, and Settings shows
+  **Allow saving**, since asking needs a tap. It never asks unprompted.
 
 ### Library toolbar and copying
 
@@ -1674,6 +1694,7 @@ routine.
 - **Copy format**: `formatSourceForCopy` / `formatNoteForCopy` / `formatSourceHeader` (top level, between the `HJCOPY` markers); checked by `tests/copy-format.test.mjs`
 - **Library toolbar, copy selection, Unloaded links panel**: `LibraryView` (line 14696); backup and restore live in `SettingsView` (`backupNow`, `restoreFromBackup`), and the export itself is `downloadLibraryBackup` (line 4946)
 - **Settings page**: `SettingsView` (line 14368)
+- **Home screen widget file**: `buildWidgetList` / `HJWidgetFile` (above `HJBlobCache`), `WidgetFileCard` (above `SettingsView`), and the two widget effects in `App`
 - **Theme / dark mode**: the `<head>` theme script, the `:root[data-theme="dark"]` CSS block, and `readThemePref`/`applyTheme` above `App`
 - **GitHub sync**: `HJSyncCore` formats and merges (line 3796), `HJSync` settings, change recorder and GitHub client (line 4111), pull (line 4463), the agent README `LIBRARY_REPO_README` (line 4887), and in App the `HJSync.record*` calls in the persist effects plus `applyPulled` / `runSync`
 - **Failed-link capture**: `recordFailedLink`/`dropFailedLink` in `App`, `linkTrace` + `formatFailedLinkReport` at top level, and the `failed(…)`/`failedLoad(…)` helpers inside `fetchArticleFromUrl` and `MediaView`
