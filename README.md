@@ -20,7 +20,7 @@ HarkenJot is a self-contained note-taking web application for capturing notes wh
 - **Links to a Source** — `HarkenJot.html#source=<id>` opens that source from your library, for home-screen widgets and shortcuts. The id is the source's folder name in the sync repo
 - **Unloaded Links** — A link that fails to load is kept instead of lost. The library lists it with where the load gave up and a copyable report of the attempt, plus one-tap retry — worth trying, since most of these failures are free proxies and archives being temporarily unavailable rather than anything permanent
 - **Car Mode** — Simplified, large-button interface for hands-free use while driving, with Volume Up / Down buttons that trim the app's volume below the phone's media volume
-- **Home Screen Widget File** — On Android, Settings can keep a small file of your unfinished sources on the phone for a widget app to read
+- **Home Screen Widget** — On Android, Settings can hand your unfinished sources to the DroidWidgets app on the same phone, with nothing sent online
 - **Light and Dark Themes** — Light, Dark, or follow the system, chosen per device in Settings
 - **Local-First** — All data stored locally in the browser (IndexedDB, with a localStorage fallback); no account or server needed
 - **Optional GitHub Sync** — Keep the library in a private GitHub repo shared by your phone and desktop. Notes merge by note, deletes stick, edits made offline go up when you're back online, and agents can read the repo and add sources to it. Off unless you turn it on
