@@ -288,6 +288,12 @@ that head script and by App's theme effect, which also follows a live OS switch 
 `:root[data-theme="dark"]`, redefining the `:root` variables (it also sets `color-scheme`, so native
 scrollbars and form controls follow).
 
+**The system bars take the page background** (v1.81.0). `<meta name="theme-color">` colours Android's
+status and navigation bars in the installed app; it was the accent red, which framed the light page in
+orange top and bottom. It is now `--bg-primary` of the resolved theme (`#faf8f5` / `#1a1816`), set by the
+head script and by `applyTheme`, and the manifest's `theme_color` matches the light one. The splash
+(`background_color`) stays red behind the full-bleed icon.
+
 **Every colour must come from a variable.** A literal `white` or pastel stays bright in dark mode.
 Raised surfaces that used to be `background: white` are `var(--surface)`; highlights, danger, success
 and the sync-dot colours have their own variables. White text on `--accent` is fine as is. The
@@ -637,6 +643,13 @@ repo is set, which Settings can explain in place.
 **The logo reloads the app** (v1.80.0). The icon, name and version are one `button.logo`, and a tap
 calls `location.reload()`, so a new version arrives without closing the app. It is the same banner rule
 as the other apps on this origin. Its children are spans, because a button holds phrasing content only.
+
+**On a phone the brand row scrolls away** (v1.81.0), as DinnerCart's does, and the tabs stay. The page
+never scrolls (each view has its own scroller), so App's `brandHidden` watches scrolls inside
+`.main-content` in the capture phase: past 48px down it folds the logo row and the gear away, and back at
+the top it brings them back. A scroller must be at least 160px taller than its box, or hiding the brand
+(which makes it taller) could bring it straight back. Only at 640px and narrower, where the header stacks;
+`--header-bottom` follows it, so the notes panel moves up too.
 
 **The gear toggles Settings.** A second press goes `history.back()`: opening Settings pushed a history
 entry, so back lands on whichever tab it came from, and the browser's own Back agrees with it.

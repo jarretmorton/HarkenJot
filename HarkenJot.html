@@ -22,7 +22,13 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20512%20512'%3E%3Crect%20width='512'%20height='512'%20fill='%23c45a3b'/%3E%3Cg%20transform='translate(83.05%20334.82)%20scale(0.332772)'%3E%3Cpath%20d='M807.4%20217.3Q742.4%20217.3%20688.9%20208.3Q635.4%20199.3%20614.4%20190.3L593.4%20181.3V-68.7Q633.4%20-52.7%20694.4%20-51.7V-483.7H1039.4V18.3Q1039.4%20119.3%20982.9%20168.3Q926.4%20217.3%20807.4%20217.3Z'%20fill='%232d2a26'/%3E%3Cpath%20d='M386%20-379V-691H715V0H386V-233H328V0H0V-691H328V-379Z'%20fill='%23faf6ef'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="site.webmanifest">
-  <meta name="theme-color" content="#c45a3b">
+  <!--
+    The browser's own bars (Android's status and navigation bars in the installed
+    app) take this colour. It is the page background, not the accent, so the bars
+    read as part of the page; the theme script below keeps it in step with the
+    resolved theme (--bg-primary in each).
+  -->
+  <meta name="theme-color" content="#faf8f5">
   <!--
     Theme, applied before first paint so a dark-mode reload never flashes light.
     The preference ("light" | "dark" | "system") is per device and lives in
@@ -37,6 +43,8 @@
       var dark = pref === 'dark' || (pref !== 'light' && !!window.matchMedia &&
         window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      var bar = document.querySelector('meta[name="theme-color"]');
+      if (bar) bar.setAttribute('content', dark ? '#1a1816' : '#faf8f5');
     })();
   </script>
   <meta name="apple-mobile-web-app-title" content="HarkenJot">
@@ -2900,6 +2908,41 @@
         height: 34px;
       }
 
+      /* Scrolled down, the brand row and its gear fold away and the tabs stay
+         (App's brandHidden). visibility waits for the fade, so nothing hidden
+         can still be tapped or focused. */
+      .header {
+        transition: gap 0.2s ease;
+      }
+
+      .header .logo {
+        max-height: 80px;
+        transition: max-height 0.2s ease, opacity 0.2s ease, visibility 0s;
+      }
+
+      .header .settings-button {
+        transition: all 0.2s ease, visibility 0s;
+      }
+
+      .header.brand-hidden {
+        gap: 0;
+      }
+
+      .header.brand-hidden .logo {
+        max-height: 0;
+        overflow: hidden;
+        opacity: 0;
+        visibility: hidden;
+        transition: max-height 0.2s ease, opacity 0.2s ease, visibility 0s 0.2s;
+      }
+
+      .header.brand-hidden .settings-button {
+        opacity: 0;
+        transform: translateY(-150%);
+        visibility: hidden;
+        transition: all 0.2s ease, visibility 0s 0.2s;
+      }
+
       .library-actions {
         justify-content: stretch;
       }
@@ -3134,7 +3177,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.80.0';
+    const APP_VERSION = '1.81.0';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -6892,6 +6935,9 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
     function applyTheme(pref) {
       const dark = pref === 'dark' || (pref === 'system' && systemPrefersDark());
       document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      // The system bars follow the page background (--bg-primary), as in the head script.
+      const bar = document.querySelector('meta[name="theme-color"]');
+      if (bar) bar.setAttribute('content', dark ? '#1a1816' : '#faf8f5');
     }
 
     // Main App
@@ -6957,6 +7003,31 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         return () => {
           if (ro) ro.disconnect();
           window.removeEventListener('resize', update);
+        };
+      }, []);
+
+      // On a phone the brand row scrolls away while the tabs stay pinned, as in
+      // DinnerCart. The page itself never scrolls (each view has its own scroller),
+      // so this watches scrolls inside .main-content: down past 48px hides the brand
+      // and the gear, back at the top shows them. The second test keeps a list only
+      // just taller than the screen from flickering, since hiding the brand makes
+      // the scroller taller.
+      const [brandHidden, setBrandHidden] = useState(false);
+      useEffect(() => {
+        if (!window.matchMedia) return;
+        const phone = window.matchMedia('(max-width: 640px)');
+        const onScroll = (e) => {
+          const t = e.target;
+          if (!phone.matches || !(t instanceof Element) || t.matches('textarea, input') || !t.closest('.main-content')) return;
+          if (t.scrollTop <= 4) setBrandHidden(false);
+          else if (t.scrollTop > 48 && t.scrollHeight - t.clientHeight > 160) setBrandHidden(true);
+        };
+        const onWidth = () => { if (!phone.matches) setBrandHidden(false); };
+        document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+        if (phone.addEventListener) phone.addEventListener('change', onWidth);
+        return () => {
+          document.removeEventListener('scroll', onScroll, { capture: true });
+          if (phone.removeEventListener) phone.removeEventListener('change', onWidth);
         };
       }, []);
 
@@ -7696,7 +7767,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
 
       return (
         <div className="app-container">
-          <header className="header" ref={headerRef}>
+          <header className={`header${brandHidden ? ' brand-hidden' : ''}`} ref={headerRef}>
             {/* Tapping the logo, name or version reloads, so a new version arrives
                 without closing the app. Spans, not divs: a button holds phrasing content. */}
             <button type="button" className="logo" onClick={() => window.location.reload()}
