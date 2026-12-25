@@ -3114,7 +3114,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.79.1';
+    const APP_VERSION = '1.79.2';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -7052,7 +7052,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         const later = (ms) => {
           clearTimeout(timer);
           timer = setTimeout(async () => {
-            if (HJWidgetSend.busy) { await HJWidgetSend.busy; later(700); return; }
+            if (HJWidgetSend.busy) { await HJWidgetSend.busy; later(300); return; }
             const { sources, activeTab } = widgetStateRef.current;
             const el = document.activeElement;
             if (activeTab !== 'library' || document.visibilityState !== 'visible') return;
@@ -7062,15 +7062,15 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             const list = buildWidgetList(sources);
             if (!HJWidgetSend.due(list)) return;
             // Just back from the last handover: Chrome would drop this one.
-            if (!document.hasFocus() || Date.now() - focusedAt < 1000) { later(300); return; }
+            if (!document.hasFocus() || Date.now() - focusedAt < 500) { later(100); return; }
             const text = JSON.stringify(list);
             if (failed.list !== text) failed = { list: text, times: 0 };
             if (failed.times >= 3) return;
             if (!await HJWidgetSend.send(list)) { failed.times += 1; later(300); }
           }, ms);
         };
-        // A moment after the last tap, so going through the states sends once.
-        const onClick = () => { if (HJWidgetSend.get().on) later(700); };
+        // A moment after the last tap, so what it changed is in the list too.
+        const onClick = () => { if (HJWidgetSend.get().on) later(400); };
         const onFocus = () => { focusedAt = Date.now(); };
         window.addEventListener('focus', onFocus);
         // Capture, because the Library's cards stop their taps from bubbling.
