@@ -489,6 +489,26 @@
       display: flex;
       align-items: center;
       gap: 0.5rem;
+      /* It is a button (tap to reload), so drop the button chrome. */
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .logo:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+      border-radius: 8px;
+    }
+
+    .logo-text,
+    .logo-tagline {
+      display: block;
     }
 
     .logo-icon {
@@ -3114,7 +3134,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.79.2';
+    const APP_VERSION = '1.80.0';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -7677,13 +7697,16 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       return (
         <div className="app-container">
           <header className="header" ref={headerRef}>
-            <div className="logo">
-              <div className="logo-icon"><Icons.Logo /></div>
-              <div>
-                <div className="logo-text">HarkenJot <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 400 }}>v{APP_VERSION}</span></div>
-                <div className="logo-tagline">Take Notes While You Listen</div>
-              </div>
-            </div>
+            {/* Tapping the logo, name or version reloads, so a new version arrives
+                without closing the app. Spans, not divs: a button holds phrasing content. */}
+            <button type="button" className="logo" onClick={() => window.location.reload()}
+              aria-label={`HarkenJot v${APP_VERSION}. Reload`} title="Reload">
+              <span className="logo-icon"><Icons.Logo /></span>
+              <span>
+                <span className="logo-text">HarkenJot <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 400 }}>v{APP_VERSION}</span></span>
+                <span className="logo-tagline">Take Notes While You Listen</span>
+              </span>
+            </button>
             <div className="header-right">
             <nav className="nav-tabs">
               <button

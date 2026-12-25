@@ -634,6 +634,10 @@ Back up (which also records the last-backup time the weekly reminder reads), so 
 became **Restore from backup** beside it: rare and deliberate, and refused for a full replace while a
 repo is set, which Settings can explain in place.
 
+**The logo reloads the app** (v1.80.0). The icon, name and version are one `button.logo`, and a tap
+calls `location.reload()`, so a new version arrives without closing the app. It is the same banner rule
+as the other apps on this origin. Its children are spans, because a button holds phrasing content only.
+
 **The gear toggles Settings.** A second press goes `history.back()`: opening Settings pushed a history
 entry, so back lands on whichever tab it came from, and the browser's own Back agrees with it.
 
