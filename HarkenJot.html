@@ -3114,7 +3114,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.77.0';
+    const APP_VERSION = '1.78.0';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -4588,6 +4588,135 @@
 
     // Every source type the app knows how to open.
     const SOURCE_TYPES = new Set(['article', 'text', 'pdf', 'youtube', 'podcast', 'xvideo', 'voice']);
+
+    /* HJWIDGET-START */
+    // What the phone's Home screen widget shows: everything not finished, what
+    // is in progress first, else in library order. Titles and ids only, never
+    // text or notes, because the file sits in ordinary phone storage.
+    const WIDGET_MOST = 100;
+    function buildWidgetList(sources) {
+      const open = sources.filter(s => s && s.id && getReadStatus(s) !== 'read');
+      const started = open.filter(s => getReadStatus(s) === 'inProgress');
+      const waiting = open.filter(s => getReadStatus(s) !== 'inProgress');
+      return {
+        app: 'HarkenJot',
+        schema: 1,
+        total: sources.length,
+        open: open.length,
+        items: [...started, ...waiting].slice(0, WIDGET_MOST).map(s => ({
+          id: s.id,
+          title: String(s.title || 'Untitled').slice(0, 200),
+          type: s.type || 'article',
+          status: getReadStatus(s) === 'inProgress' ? 'in-progress' : 'not-started',
+          from: String(s.showName || s.channelName || (/^https?:/i.test(s.url || '') ? safeHostname(s.url).replace(/^www\./, '') : '')).slice(0, 80),
+        })),
+      };
+    }
+    /* HJWIDGET-END */
+
+    // Keeps that list in a file the person picked, so a widget app on the phone
+    // can read it with no token and no internet. This device only: the file's
+    // handle has its own small database, never HJStore, a backup or the repo.
+    const HJWidgetFile = {
+      _db: null,
+      _handle: null,
+      _last: '',
+      _chain: Promise.resolve(),
+      _listeners: new Set(),
+      // off | ok | ask (the browser wants a tap before it writes again) | error
+      state: { status: 'off', name: '', savedAt: 0, detail: '' },
+      supported() { return typeof window.showSaveFilePicker === 'function'; },
+      subscribe(fn) { this._listeners.add(fn); return () => this._listeners.delete(fn); },
+      _set(patch) { this.state = { ...this.state, ...patch }; this._listeners.forEach(fn => fn(this.state)); },
+      _open() {
+        if (!this._db) {
+          this._db = new Promise((resolve, reject) => {
+            const req = indexedDB.open('harkenjot-widget', 1);
+            req.onupgradeneeded = () => req.result.createObjectStore('kv');
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+        }
+        return this._db;
+      },
+      async _kv(mode, fn) {
+        const db = await this._open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction('kv', mode);
+          const req = fn(tx.objectStore('kv'));
+          tx.oncomplete = () => resolve(req.result);
+          tx.onerror = tx.onabort = () => reject(tx.error);
+        });
+      },
+      async load() {
+        try {
+          this._handle = (await this._kv('readonly', (st) => st.get('handle'))) || null;
+          const savedAt = (await this._kv('readonly', (st) => st.get('savedAt'))) || 0;
+          if (this._handle) this._set({ status: 'ok', name: this._handle.name, savedAt });
+        } catch (e) { console.warn('[HJ:widget] no saved file:', e?.message || e); }
+        return !!this._handle;
+      },
+      // Needs a tap. Resolves false if the person backed out of the picker.
+      async choose(list) {
+        let handle;
+        try {
+          handle = await window.showSaveFilePicker({
+            id: 'harkenjot-widget',
+            startIn: 'documents',
+            suggestedName: 'harkenjot-widget.json',
+            types: [{ description: 'HarkenJot widget list', accept: { 'application/json': ['.json'] } }],
+          });
+        } catch (e) {
+          if (e?.name === 'AbortError') return false;
+          throw e;
+        }
+        this._handle = handle;
+        this._last = '';
+        await this._kv('readwrite', (st) => st.put(handle, 'handle'));
+        this._set({ status: 'ok', name: handle.name, savedAt: 0, detail: '' });
+        await this.save(list, { force: true });
+        return true;
+      },
+      // Needs a tap: the browser may show its own question.
+      async allowAgain(list) {
+        if (!this._handle) return;
+        if ((await this._handle.requestPermission({ mode: 'readwrite' })) === 'granted') await this.save(list, { force: true });
+      },
+      async forget() {
+        this._handle = null;
+        this._last = '';
+        this._set({ status: 'off', name: '', savedAt: 0, detail: '' });
+        await this._kv('readwrite', (st) => st.clear()).catch(() => {});
+      },
+      // One write at a time, in order. Skipped when the list hasn't changed.
+      save(list, { force = false } = {}) {
+        const run = async () => {
+          const handle = this._handle;
+          if (!handle) return;
+          const same = JSON.stringify(list);
+          if (!force && same === this._last) return;
+          try {
+            if (handle.queryPermission && (await handle.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+              this._set({ status: 'ask', detail: '' });
+              return;
+            }
+            const savedAt = Date.now();
+            const out = await handle.createWritable();
+            await out.write(JSON.stringify({ ...list, savedAt: new Date(savedAt).toISOString() }));
+            await out.close();
+            if (this._handle !== handle) return;
+            this._last = same;
+            this._set({ status: 'ok', savedAt, detail: '' });
+            await this._kv('readwrite', (st) => st.put(savedAt, 'savedAt')).catch(() => {});
+          } catch (e) {
+            console.warn('[HJ:widget] save failed:', e?.name, e?.message);
+            this._set({ status: e?.name === 'NotAllowedError' ? 'ask' : 'error', detail: `${e?.name || 'Error'}: ${e?.message || e}` });
+          }
+        };
+        this._chain = this._chain.then(run, run);
+        return this._chain;
+      },
+    };
 
     // Files a pull has read but not yet applied, keyed by blob SHA, so a pull
     // that stops partway resumes rather than starting over — after the app is
@@ -6953,6 +7082,31 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             }
           }).catch(() => { /* estimate is best-effort */ });
         }
+      }, [sources]);
+
+      // The Home screen widget's file: written once on every open, then shortly
+      // after the library changes, and at once when the app is left.
+      const widgetSourcesRef = useRef(sources);
+      const widgetTimerRef = useRef(null);
+      useEffect(() => {
+        let live = true;
+        HJWidgetFile.load().then(has => { if (live && has) HJWidgetFile.save(buildWidgetList(widgetSourcesRef.current), { force: true }); });
+        const onHide = () => {
+          if (document.visibilityState !== 'hidden' || !widgetTimerRef.current) return;
+          clearTimeout(widgetTimerRef.current);
+          widgetTimerRef.current = null;
+          HJWidgetFile.save(buildWidgetList(widgetSourcesRef.current));
+        };
+        document.addEventListener('visibilitychange', onHide);
+        return () => { live = false; document.removeEventListener('visibilitychange', onHide); };
+      }, []);
+      useEffect(() => {
+        widgetSourcesRef.current = sources;
+        clearTimeout(widgetTimerRef.current);
+        widgetTimerRef.current = setTimeout(() => {
+          widgetTimerRef.current = null;
+          HJWidgetFile.save(buildWidgetList(widgetSourcesRef.current));
+        }, 1500);
       }, [sources]);
 
       useEffect(() => {
@@ -16196,6 +16350,45 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
     };
 
     // Settings — per-device: none of it is synced or exported.
+    // Settings → Home screen widget. Android only: nothing else has the widget.
+    function WidgetFileCard({ sources, showToast }) {
+      const [state, setState] = useState(HJWidgetFile.state);
+      useEffect(() => { setState(HJWidgetFile.state); return HJWidgetFile.subscribe(setState); }, []);
+      const act = async (fn) => {
+        try { await fn(buildWidgetList(sources)); }
+        catch (e) { showToast(`Couldn't save the widget file (${e?.name || 'error'})`); }
+      };
+      const saved = state.savedAt ? new Date(state.savedAt).toLocaleString() : 'not yet';
+      return (
+        <section className="settings-card">
+          <h2>Home screen widget</h2>
+          <p className="settings-help">
+            Keeps a small file on this phone with your unfinished sources (title, type and where each is from), for a widget app to read. No notes or article text.
+          </p>
+          {!HJWidgetFile.supported() ? (
+            <p className="settings-meta">This browser can't save to a file on the phone. Chrome can.</p>
+          ) : state.status === 'off' ? (
+            <div className="settings-actions">
+              <button className="btn btn-secondary" onClick={() => act(list => HJWidgetFile.choose(list))}>Choose where to save</button>
+            </div>
+          ) : (
+            <>
+              <p className="settings-meta" data-widget-status={state.status}>
+                {state.status === 'ok' && <>Saving to <code>{state.name}</code>. Last saved: {saved}</>}
+                {state.status === 'ask' && <>The browser wants your OK before it saves again. Last saved: {saved}</>}
+                {state.status === 'error' && <>Couldn't save: {state.detail}. Last saved: {saved}</>}
+              </p>
+              <div className="settings-actions">
+                {state.status === 'ask' && <button className="btn btn-secondary" onClick={() => act(list => HJWidgetFile.allowAgain(list))}>Allow saving</button>}
+                {state.status !== 'ask' && <button className="btn btn-secondary" onClick={() => act(list => HJWidgetFile.save(list, { force: true }))}>Save now</button>}
+                <button className="btn btn-secondary" onClick={() => HJWidgetFile.forget()}>Stop saving</button>
+              </div>
+            </>
+          )}
+        </section>
+      );
+    }
+
     function SettingsView({ sources, notes, failedLinks, setSources, setNotes, setFailedLinks, showToast, runSync, syncStatus, themePref, setThemePref }) {
       const [config, setConfig] = useState(() => HJSync.getConfig());
       const [repoInput, setRepoInput] = useState(config ? `${config.owner}/${config.repo}` : '');
@@ -16513,6 +16706,8 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
               This library: {sources.length} source{sources.length !== 1 ? 's' : ''} · {notes.length} note{notes.length !== 1 ? 's' : ''} · fingerprint <code>{fingerprint || '…'}</code>
             </p>
           </section>
+
+          {/android/i.test(navigator.userAgent) && <WidgetFileCard sources={sources} showToast={showToast} />}
 
           <section className="settings-card">
             <h2>GitHub sync</h2>
