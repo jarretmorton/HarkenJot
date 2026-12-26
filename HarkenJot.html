@@ -10,7 +10,7 @@
     browser tab every inset is 0, so the layout is unchanged there.
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>HarkenJot - Take Notes While You Listen</title>
+  <title>HarkenJot - Take notes while you listen</title>
 
   <!--
     App icon: an Erica One "H" over a "J" on the accent red. The glyph outlines
@@ -507,7 +507,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 1rem 2rem;
+      padding: 12px 32px;
       border-bottom: 1px solid var(--border);
       background: var(--bg-primary);
       z-index: 100;
@@ -517,7 +517,7 @@
     .logo {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: 8px;
       /* It is a button (tap to reload), so drop the button chrome. */
       padding: 0;
       border: 0;
@@ -535,6 +535,14 @@
       border-radius: 8px;
     }
 
+    /* The name's capitals start level with the icon's top edge, and the tagline ends
+       at its bottom edge. The offsets on the two lines do that; DinnerCart has the
+       same sizes and spacing. */
+    .logo-words {
+      display: block;
+      height: 2.25rem;
+    }
+
     .logo-text,
     .logo-tagline {
       display: block;
@@ -543,6 +551,7 @@
     .logo-icon {
       width: 36px;
       height: 36px;
+      flex-shrink: 0;
       background: var(--accent);
       border-radius: 8px;
       display: flex;
@@ -552,16 +561,47 @@
     }
 
     .logo-text {
+      position: relative;
+      top: -0.1875rem;
+      height: 1.25rem;
+      line-height: 1.25rem;
+      white-space: nowrap;
       font-family: 'Crimson Pro', serif;
       font-size: var(--fs-2xl);
       font-weight: 600;
       color: var(--text-primary);
     }
 
+    .logo-version {
+      margin-left: 5px;
+      font-size: var(--fs-xs);
+      font-weight: 400;
+      line-height: 1;
+      color: var(--text-secondary);
+    }
+
     .logo-tagline {
+      position: relative;
+      top: 0.0625rem;
+      font-family: 'Crimson Pro', serif;
       font-size: var(--fs-sm);
-      color: var(--text-muted);
-      margin-top: -0.125rem;
+      line-height: 1rem;
+      color: var(--text-secondary);
+    }
+
+    /* Crimson Pro is drawn smaller than DinnerCart's Fraunces, so at the same font
+       size its letters came out about a sixth shorter. This scales the capitals to
+       the same height. Article text and library titles keep their natural size. */
+    .logo-text,
+    .logo-tagline,
+    .source-info h2,
+    .sidebar-title,
+    .date-header,
+    .empty-state h3,
+    .modal-title,
+    .settings-title,
+    .settings-card h2 {
+      font-size-adjust: cap-height 0.7;
     }
 
     .header-right {
@@ -591,6 +631,10 @@
     .settings-button.active {
       color: var(--accent);
       border-color: var(--accent);
+    }
+
+    .settings-button.active {
+      background: var(--accent-soft);
     }
 
     /* Navigation */
@@ -635,7 +679,8 @@
 
     .nav-tab.active {
       background: var(--surface);
-      color: var(--text-primary);
+      color: var(--accent-hover);
+      font-weight: 600;
       box-shadow: 0 2px 8px var(--shadow);
     }
 
@@ -735,7 +780,7 @@
       min-width: 0;
       min-height: var(--btn-lg);
       padding: 0 1rem;
-      border: 2px solid var(--border);
+      border: 1px solid var(--border);
       border-radius: 10px;
       font-family: 'DM Sans', sans-serif;
       font-size: var(--fs-md);
@@ -2218,12 +2263,13 @@
     /* Toast Notification */
     .toast {
       position: fixed;
-      bottom: calc(2rem + env(safe-area-inset-bottom));
+      bottom: calc(16px + env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%) translateY(100px);
       background: var(--text-primary);
       color: var(--bg-primary);
-      padding: 0.875rem 1.5rem;
+      padding: 12px 20px;
+      line-height: 20px;
       /* Positioned from the centre, a shrink-to-fit box could only use the right
          half of the screen, so short messages wrapped onto several lines. */
       width: max-content;
@@ -2475,7 +2521,7 @@
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 16px;
       padding-bottom: 1rem;
     }
 
@@ -2486,14 +2532,14 @@
       font-family: 'Crimson Pro', serif;
       font-size: var(--fs-2xl);
       font-weight: 600;
-      line-height: 1.2;
+      line-height: 30px;
     }
 
     .settings-card {
       width: 100%;
       max-width: 640px;
       margin: 0 auto;
-      padding: 1rem 1.25rem;
+      padding: 16px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -2504,7 +2550,8 @@
       font-family: 'Crimson Pro', serif;
       font-size: var(--fs-xl);
       font-weight: 600;
-      margin-bottom: 0.25rem;
+      line-height: 26px;
+      margin-bottom: 4px;
     }
 
     .settings-help {
@@ -2517,23 +2564,23 @@
     .settings-field {
       display: flex;
       flex-direction: column;
-      gap: 0.3rem;
-      margin-bottom: 0.85rem;
+      gap: 4px;
+      margin-bottom: 12px;
     }
 
     .settings-field label {
-      font-size: var(--fs-sm);
-      font-weight: 600;
+      font-size: var(--fs-md);
+      line-height: 1.5;
       color: var(--text-secondary);
     }
 
     .settings-field-last {
       margin-bottom: 0;
-      margin-top: 0.5rem;
+      margin-top: 12px;
     }
 
     .settings-field .url-input {
-      padding: 0 0.8rem;
+      padding: 0 12px;
     }
 
     .settings-modes {
@@ -2582,7 +2629,6 @@
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem;
-      margin-bottom: 0.5rem;
     }
 
     /* Tighter than the app-wide .btn so Save / Test connection / Forget token share one line on a phone. */
@@ -2591,11 +2637,18 @@
     }
 
     .settings-meta {
-      font-size: var(--fs-sm);
+      font-size: var(--fs-md);
       line-height: 1.5;
-      color: var(--text-muted);
-      margin-top: 0.25rem;
+      color: var(--text-secondary);
+      margin-top: 8px;
     }
+
+    .settings-help + .settings-meta { margin-top: 0; }
+    .settings-meta + .settings-meta,
+    .settings-field .settings-meta { margin-top: 4px; }
+    .settings-meta + .settings-actions { margin-top: 12px; }
+    .settings-card .settings-status,
+    .settings-status + .settings-actions { margin-top: 8px; }
 
     .settings-meta.expiry-soon,
     .settings-meta.expiry-today,
@@ -2734,7 +2787,7 @@
 
     .settings-meta code {
       font-family: 'JetBrains Mono', monospace;
-      font-size: var(--fs-sm);
+      font-size: var(--fs-md);
       color: var(--text-secondary);
     }
 
@@ -3029,8 +3082,8 @@
     @media (max-width: 720px) {
       .header {
         flex-direction: column;
-        gap: 0.5rem;
-        padding: 0.75rem 1rem;
+        gap: 10px;
+        padding: 12px 16px;
       }
 
       /* The header stacks here, so the gear sits in the logo row's empty
@@ -3048,11 +3101,6 @@
       .library-actions .lib-btn,
       .library-actions .lib-filter {
         max-width: none;
-      }
-
-      .logo-icon {
-        width: 32px;
-        height: 32px;
       }
 
       .content-area {
@@ -3102,7 +3150,7 @@
       .nav-tab {
         flex: 1 1 0;
         flex-direction: column;
-        gap: 0.15rem;
+        gap: 3px;
         min-height: 52px;
         padding: 0;
       }
@@ -3147,6 +3195,11 @@
 
       .logo-tagline {
         display: none;
+      }
+
+      /* Alone, the name sits in the middle of the icon. */
+      .logo-text {
+        top: 0.375rem;
       }
 
       .content-area {
@@ -3275,7 +3328,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.83.0';
+    const APP_VERSION = '1.84.0';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -7853,9 +7906,9 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             <button type="button" className="logo" onClick={() => window.location.reload()}
               aria-label={`HarkenJot v${APP_VERSION}. Reload`} title="Reload">
               <span className="logo-icon"><Icons.Logo /></span>
-              <span>
-                <span className="logo-text">HarkenJot <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', fontWeight: 400 }}>v{APP_VERSION}</span></span>
-                <span className="logo-tagline">Take Notes While You Listen</span>
+              <span className="logo-words">
+                <span className="logo-text">HarkenJot<span className="logo-version">v{APP_VERSION}</span></span>
+                <span className="logo-tagline">Take notes while you listen</span>
               </span>
             </button>
             <div className="header-right">
@@ -16525,14 +16578,14 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                 On. A changed list is handed over on your next tap in the Library. Last sent: {state.at ? new Date(state.at).toLocaleString() : 'not yet'}
                 {state.missed && '. The last try didn\u2019t open DroidWidgets.'}
               </p>
-              <div className="settings-actions" style={{ marginTop: '0.75rem' }}>
+              <div className="settings-actions">
                 <button className="btn btn-secondary" onClick={send}>Send now</button>
                 <button className="btn btn-secondary" onClick={() => HJWidgetSend.off()}>Turn off</button>
               </div>
             </>
           ) : (
             <>
-              <p className="settings-meta">Install DroidWidgets first.</p>
+              <p className="settings-meta">Off. Install DroidWidgets first.</p>
               <div className="settings-actions">
                 <button className="btn btn-secondary" onClick={send}>Turn on</button>
               </div>
@@ -17063,12 +17116,12 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             </p>
             <div className="settings-actions backup-actions">
               <button className="btn btn-secondary" onClick={() => backupNow()}>
-                <Icons.FolderUp /> Back up
+                Back up
               </button>
               {/* Off whenever a repo is set — every mode records changes, so a full
                   replace would sync as deleting the library from any of them. */}
               <button className="btn btn-secondary" onClick={restoreFromBackup} disabled={!!config} title={config ? 'Off while sync is set up — disconnect the repo first' : undefined}>
-                <Icons.FolderDown /> Restore from backup
+                Restore from backup
               </button>
             </div>
             {config && (
