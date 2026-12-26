@@ -2392,6 +2392,33 @@
       gap: 0.75rem;
     }
 
+    /* ask(): the modal's look on a <dialog>, which brings its own overlay. */
+    .ask-box {
+      margin: auto;
+      padding: 0;
+      border: 0;
+      color: var(--text-primary);
+      transform: none;
+    }
+
+    .ask-box::backdrop {
+      background: rgba(0,0,0,0.5);
+    }
+
+    .ask-name {
+      margin-bottom: 1.25rem;
+      font-size: var(--fs-lg);
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .ask-text {
+      font-size: var(--fs-md);
+      color: var(--text-secondary);
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+
     .source-picker-search {
       position: relative;
       padding: 0.75rem 1rem;
@@ -3328,7 +3355,57 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.84.0';
+    const APP_VERSION = '1.85.0';
+    const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+    // The app's own "are you sure?" box, in place of the browser's confirm() and
+    // alert(). DinnerCart has the same one (web/js/dialog.js). Resolves true when the
+    // action is tapped, and false on Cancel, ×, Escape, a tap outside or Back.
+    // title: the question. name: what it's about, if one thing. text: what happens.
+    // action: the button's label. Leave it out to only say something (one OK button).
+    let closeOpenAsk = null; // settles the box that's open, if any
+    const ask = ({ title, name = '', text = '', action = '' }) => {
+      closeOpenAsk?.(false);
+      return new Promise((resolve) => {
+        const box = document.createElement('dialog');
+        box.className = 'modal ask-box';
+        box.setAttribute('aria-labelledby', 'ask-title');
+        box.setAttribute('aria-describedby', 'ask-body');
+        box.innerHTML = `
+          <div class="modal-header">
+            <span class="modal-title" id="ask-title">${escapeHtml(title)}</span>
+            <button type="button" class="modal-close" data-answer="no" aria-label="Close">&times;</button>
+          </div>
+          <div class="modal-body" id="ask-body">
+            ${name ? `<p class="ask-name">${escapeHtml(name)}</p>` : ''}
+            <p class="ask-text">${escapeHtml(text)}</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn ${action ? 'btn-secondary' : 'btn-primary'}" data-answer="no" autofocus>${action ? 'Cancel' : 'OK'}</button>
+            ${action ? `<button type="button" class="btn btn-primary" data-answer="yes">${escapeHtml(action)}</button>` : ''}
+          </div>`;
+
+        const settle = (answer) => {
+          closeOpenAsk = null;
+          window.removeEventListener('popstate', leave);
+          box.close();
+          box.remove();
+          resolve(answer);
+        };
+        const leave = () => settle(false);
+        closeOpenAsk = settle;
+
+        box.addEventListener('click', (e) => {
+          const button = e.target.closest('[data-answer]');
+          if (button) settle(button.dataset.answer === 'yes');
+          else if (e.target === box) settle(false); // the overlay around the box
+        });
+        box.addEventListener('cancel', (e) => { e.preventDefault(); settle(false); });
+        window.addEventListener('popstate', leave);
+        document.body.append(box);
+        box.showModal();
+      });
+    };
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -7287,7 +7364,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             if (activeTab !== 'library' || document.visibilityState !== 'visible') return;
             if (navigator.userActivation && !navigator.userActivation.isActive) return;
             if (el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName))) return;
-            if (document.querySelector('.modal-overlay.show') || window.speechSynthesis?.speaking) return;
+            if (document.querySelector('.modal-overlay.show, dialog[open]') || window.speechSynthesis?.speaking) return;
             const list = buildWidgetList(sources);
             if (!HJWidgetSend.due(list)) return;
             // Just back from the last handover: Chrome would drop this one.
@@ -16638,7 +16715,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           if (!file) return;
 
           const reader = new FileReader();
-          reader.onload = (event) => {
+          reader.onload = async (event) => {
             try {
               const data = JSON.parse(event.target.result);
 
@@ -16650,9 +16727,12 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
               // Check if this is a single-source export (additive import)
               if (data.exportType === 'single-source') {
                 const sourceTitle = data.sources[0]?.title || 'source';
-                if (!confirm(`Add "${sourceTitle}" and ${data.notes.length} notes to your library? This will not overwrite existing items.`)) {
-                  return;
-                }
+                if (!await ask({
+                  title: 'Add this source?',
+                  name: sourceTitle,
+                  text: `It comes with ${data.notes.length} note${data.notes.length !== 1 ? 's' : ''}. Nothing already in your library is overwritten.`,
+                  action: 'Add',
+                })) return;
 
                 // Additive import: merge with existing data
                 const now = new Date().toISOString();
@@ -16681,12 +16761,17 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                 // repo is set: sync would read the swap as every current source
                 // and note being deleted, and push those deletions everywhere.
                 if (HJSync.isConfigured()) {
-                  alert('A full restore is turned off while a sync repo is set up, because replacing the library would sync as deleting everything in it.\n\nSingle-source files still work. To replace the whole library, disconnect the repo below first.');
+                  await ask({
+                    title: 'Restore is off',
+                    text: 'A full restore is turned off while a sync repo is set up, because replacing the library would sync as deleting everything in it.\n\nSingle-source files still work. To replace the whole library, disconnect the repo first.',
+                  });
                   return;
                 }
-                if (!confirm(`Import ${data.sources.length} sources and ${data.notes.length} notes? This will replace your current library.`)) {
-                  return;
-                }
+                if (!await ask({
+                  title: 'Replace your library?',
+                  text: `The file holds ${data.sources.length} source${data.sources.length !== 1 ? 's' : ''} and ${data.notes.length} note${data.notes.length !== 1 ? 's' : ''}. They replace everything in your library now.`,
+                  action: 'Replace',
+                })) return;
 
                 setSources(data.sources);
                 setNotes(data.notes);
@@ -16787,8 +16872,12 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         setNote({ ok: true, message: 'Token removed from this device. The repository, branch and device name stay.' });
       };
 
-      const handleDisconnect = () => {
-        if (!confirm('Disconnect sync on this device? This removes the repo and token from this browser and stops recording changes for sync. Your library here stays exactly as it is.')) return;
+      const handleDisconnect = async () => {
+        if (!await ask({
+          title: 'Disconnect sync?',
+          text: 'This removes the repo and token from this browser and stops recording changes for sync. Your library here stays exactly as it is.',
+          action: 'Disconnect',
+        })) return;
         HJSync.saveConfig(null);
         HJSync.resetStatus();
         HJSync.clearToken();
@@ -16823,8 +16912,13 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       const syncMeta = HJStore.get('sync_meta');
       const initialized = !!(config && syncMeta && HJSyncCore.sameRepo(syncMeta.repo, `${config.owner}/${config.repo}`) && syncMeta.branch === (config.branch || 'main'));
 
-      const handleInitialise = () => {
-        if (!confirm(`Write this library — ${sources.length} sources and ${notes.length} notes — into ${config.owner}/${config.repo}?\n\nIt goes in as one commit and only into a repo that has never held a library. A backup downloads first.`)) return;
+      const handleInitialise = async () => {
+        if (!await ask({
+          title: 'Write your library to GitHub?',
+          name: `${config.owner}/${config.repo}`,
+          text: `${sources.length} source${sources.length !== 1 ? 's' : ''} and ${notes.length} note${notes.length !== 1 ? 's' : ''} go in as one commit, and only into a repo that has never held a library. A backup downloads first.`,
+          action: 'Initialize',
+        })) return;
         backupNow('before-init');
         runGitHub('Starting…', async (progress) => {
           const library = {
@@ -17186,12 +17280,15 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         setStatusFilter(prev => prev.includes(status) ? prev.filter(s => s !== status) : [...prev, status]);
       };
 
-      const handleActionDelete = () => {
+      // The latest one, because a sync can change the library while the box is open.
+      const deleteSourceRef = useRef(deleteSource);
+      deleteSourceRef.current = deleteSource;
+      const handleActionDelete = async () => {
         const source = actionSource;
         setActionSource(null);
-        if (source && confirm('Delete this item and all its notes?')) {
-          deleteSource(source.id);
-        }
+        if (!source) return;
+        const yes = await ask({ title: 'Delete this source?', name: source.title, text: 'All its notes go with it.', action: 'Delete' });
+        if (yes) deleteSourceRef.current(source.id);
       };
 
       const handleActionMove = () => {
