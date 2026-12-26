@@ -3205,7 +3205,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.82.1';
+    const APP_VERSION = '1.82.2';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -16783,34 +16783,6 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           {/android/i.test(navigator.userAgent) && <WidgetSendCard sources={sources} />}
 
           <section className="settings-card">
-            <h2>Library backup</h2>
-            <p className="settings-help">
-              Back up and restore the whole library with one JSON file.
-            </p>
-            <div className="settings-actions backup-actions">
-              <button className="btn btn-secondary" onClick={() => backupNow()}>
-                <Icons.FolderUp /> Back up
-              </button>
-              {/* Off whenever a repo is set — every mode records changes, so a full
-                  replace would sync as deleting the library from any of them. */}
-              <button className="btn btn-secondary" onClick={restoreFromBackup} disabled={!!config} title={config ? 'Off while sync is set up — disconnect the repo first' : undefined}>
-                <Icons.FolderDown /> Restore from backup
-              </button>
-            </div>
-            {config && (
-              <p className="settings-meta">
-                While sync is set up, a full restore is off (it would sync while deleting your library). Disconnect the repo first to restore.
-              </p>
-            )}
-            <p className="settings-meta">
-              Last backup on this device: {lastBackup ? new Date(lastBackup).toLocaleString() : 'never'}
-            </p>
-            <p className="settings-meta">
-              This library: {sources.length} source{sources.length !== 1 ? 's' : ''} · {notes.length} note{notes.length !== 1 ? 's' : ''} · fingerprint <code>{fingerprint || '…'}</code>
-            </p>
-          </section>
-
-          <section className="settings-card">
             <h2>GitHub sync</h2>
             <p className="settings-help">
               Keeps the library in a private GitHub repo shared by your devices.
@@ -17000,6 +16972,34 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
               )}
             </section>
           )}
+
+          <section className="settings-card">
+            <h2>Library backup</h2>
+            <p className="settings-help">
+              Back up and restore the whole library with one JSON file.
+            </p>
+            <div className="settings-actions backup-actions">
+              <button className="btn btn-secondary" onClick={() => backupNow()}>
+                <Icons.FolderUp /> Back up
+              </button>
+              {/* Off whenever a repo is set — every mode records changes, so a full
+                  replace would sync as deleting the library from any of them. */}
+              <button className="btn btn-secondary" onClick={restoreFromBackup} disabled={!!config} title={config ? 'Off while sync is set up — disconnect the repo first' : undefined}>
+                <Icons.FolderDown /> Restore from backup
+              </button>
+            </div>
+            {config && (
+              <p className="settings-meta">
+                While sync is set up, a full restore is off (it would sync while deleting your library). Disconnect the repo first to restore.
+              </p>
+            )}
+            <p className="settings-meta">
+              Last backup on this device: {lastBackup ? new Date(lastBackup).toLocaleString() : 'never'}
+            </p>
+            <p className="settings-meta">
+              This library: {sources.length} source{sources.length !== 1 ? 's' : ''} · {notes.length} note{notes.length !== 1 ? 's' : ''} · fingerprint <code>{fingerprint || '…'}</code>
+            </p>
+          </section>
         </div>
       );
     }

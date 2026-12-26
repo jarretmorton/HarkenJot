@@ -193,7 +193,7 @@ Line numbers are approximate — they drift as the file grows. Search for the na
 | 6701–7209 | `NotebookLMModal` — Modal for tagging local audio as a Gemini Notebook podcast and linking its notebook URL/source |
 | 7210–10668 | `ReaderView` — Article/PDF reader (incl. X.com posts/Articles) with TTS and voice notes |
 | 10669–14367 | `MediaView` — YouTube / podcast / X.com video / local audio player with timestamped notes |
-| 14368–14695 | `SettingsView` — Appearance (theme), Library backup and Restore from backup, sync settings and mode, and the Repository card (Sync or Pull / Initialize / Disconnect on one row, sync log) |
+| 14368–14695 | `SettingsView` — Appearance (theme), Home screen widget, sync settings and mode, the Repository card (Sync or Pull / Initialize / Disconnect on one row, sync log), and Library backup last (Back up, Restore from backup) |
 | 14696–15165 | `LibraryView` — Source and note management, the toolbar (Search · Filter · Copy · Sync), copy selection, the **Unloaded links** panel |
 | 15166–15370 | `NoteSidebar` — Notes display, editing, and navigation |
 | 15372 | `ReactDOM.createRoot` render call |
