@@ -16689,6 +16689,8 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             </div>
           </section>
 
+          {/android/i.test(navigator.userAgent) && <WidgetSendCard sources={sources} />}
+
           <section className="settings-card">
             <h2>Library backup</h2>
             <p className="settings-help">
@@ -16716,8 +16718,6 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
               This library: {sources.length} source{sources.length !== 1 ? 's' : ''} · {notes.length} note{notes.length !== 1 ? 's' : ''} · fingerprint <code>{fingerprint || '…'}</code>
             </p>
           </section>
-
-          {/android/i.test(navigator.userAgent) && <WidgetSendCard sources={sources} />}
 
           <section className="settings-card">
             <h2>GitHub sync</h2>
