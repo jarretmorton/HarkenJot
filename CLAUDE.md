@@ -318,6 +318,17 @@ Buttons shorter than 44px take taps in an invisible `::after` around them, up to
 clips it. It stops 4px out at the sides, so keep buttons at least 8px apart. `.log-btn`'s extends down only:
 centred, it covered the bottom of the delete button above it.
 
+**Matched with DinnerCart** (v1.84.0). The two apps share the banner, Settings and message sizes and spacing,
+each in its own typeface and colors; change them together. The Appearance switch is the one kept different.
+
+- **The same letters, not only the same px.** Crimson Pro is drawn smaller than DinnerCart's Fraunces, so
+  headings carry `font-size-adjust: cap-height 0.7`, which scales the capitals to Fraunces' height. Article
+  text and library titles don't: longer titles would wrap on a phone. Give a new Crimson Pro heading the rule too.
+- **The banner's words fit the icon:** the name's capitals start level with its top edge and the tagline ends at
+  its bottom edge, both in Crimson Pro. The small `top` offsets on `.logo-text` and `.logo-tagline` do that, and
+  the tagline can't go higher without touching the J. Below 700px of height the tagline hides and the name centres.
+- **Settings:** help, status lines and field names are all 14px in `--text-secondary`; fields have 1px borders.
+
 `button, input, select, textarea` are given DM Sans globally, because form controls don't inherit the page's
 font and the note buttons were falling back to Arial. The phone layout starts at 720px, as in the style guide.
 
