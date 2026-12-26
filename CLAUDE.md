@@ -300,6 +300,27 @@ and the sync-dot colours have their own variables. White text on `--accent` is f
 per-type library badges are the one place with dark-specific selectors rather than variables. The
 toast is inverse in both themes (`--text-primary` background, `--bg-primary` text).
 
+### Sizes
+
+One set of sizes (v1.83.0), as variables at the top of `:root`. **Never write a new number**; before this
+there were 10 button heights, 22 text sizes and 5 icon sizes.
+
+- **Text:** `--fs-xs` 11 (badges, version), `--fs-sm` 12 (details, small buttons), `--fs-md` 14 (buttons,
+  fields, notes, help), `--fs-lg` 16 (card titles), `--fs-xl` 20 (headings), `--fs-2xl` 24 (app name, page
+  title). In rem, so they follow the browser's font size.
+- **Buttons:** `--btn-sm` 28 (on cards and notes), `--btn-md` 36 (every other button), `--btn-lg` 44 (fields,
+  a button beside a field, the note buttons). Set as `min-height`, so larger text can grow them.
+- **Icons:** 16 in buttons (the `Icons` default), 20 in tabs, the gear and skip, 24 in Play.
+- **Exceptions:** article text, car mode, the round Play button (52), the phone tabs (52, icon above the
+  name), and marks such as the read checkbox.
+
+Buttons shorter than 44px take taps in an invisible `::after` around them, up to 44px high where nothing
+clips it. It stops 4px out at the sides, so keep buttons at least 8px apart. `.log-btn`'s extends down only:
+centred, it covered the bottom of the delete button above it.
+
+`button, input, select, textarea` are given DM Sans globally, because form controls don't inherit the page's
+font and the note buttons were falling back to Arial. The phone layout starts at 720px, as in the style guide.
+
 ### In-app volume
 
 `volume` (0-1, App state, persisted under the `volume` key) is applied to **all four**
@@ -609,7 +630,7 @@ receiver saves the list and closes at once.
 
 The Library's toolbar is **Search · Filter · Copy · Sync** (Sync only while a sync mode is on; it reads
 **Pull** in Pull-only). On a phone the buttons share the row equally; on desktop they are capped at
-140px and right-aligned. Opening search shrinks every button to a 34px icon and gives the box the rest
+140px and right-aligned. Opening search shrinks every button to a 36px icon and gives the box the rest
 of the row, at the buttons' height, so nothing moves and Filter, Copy and Sync stay usable mid-search.
 Two CSS details hold that together: the buttons have **no padding** (with a zero flex-basis, padding
 would count on top of each share and the Filter wrapper, which has none, would come out narrower), and
