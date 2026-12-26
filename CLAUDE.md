@@ -562,6 +562,7 @@ link that failed to load** for what `stage` and `trace` carry.
 - CORS fetch uses a chain of proxy fallbacks
 - Speech recognition falls back from Web Speech API to Whisper
 - User-facing errors shown via the `Toast` component
+- Every copy goes through `copyText`, which resolves to whether it worked; show the success toast only then (v1.82.3)
 
 ### Links to a source
 
