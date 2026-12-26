@@ -524,6 +524,9 @@ There is no build, compile, or transpile step. Edit `HarkenJot.html` directly an
 
 ### Tests
 
+Every check in `tests/` runs on GitHub on each push and pull request (`.github/workflows/tests.yml`), with
+`node --test tests/*.test.mjs`; a new file there is picked up by itself.
+
 There is no test suite for the app as a whole; verify changes manually in the browser. The one
 exception is the copy format: `node tests/copy-format.test.mjs` (no dependencies) slices the code
 between the `/* HJCOPY-START */` and `/* HJCOPY-END */` markers out of `HarkenJot.html` and checks

@@ -3355,7 +3355,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.85.0';
+    const APP_VERSION = '1.85.1';
     const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     // The app's own "are you sure?" box, in place of the browser's confirm() and
@@ -6266,7 +6266,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 10000); // some browsers are still reading it
       HJSync.markBackedUp();
     };
 
