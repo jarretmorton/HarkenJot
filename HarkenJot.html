@@ -2515,7 +2515,7 @@
       margin-bottom: 0.5rem;
     }
 
-    /* Tighter than the app-wide .btn so Save / Remove token / Disconnect share one line on a phone. */
+    /* Tighter than the app-wide .btn so Save / Test connection / Forget token share one line on a phone. */
     .settings-actions .btn {
       padding: 0.55rem 0.75rem;
       white-space: nowrap;
@@ -2527,6 +2527,49 @@
       color: var(--text-muted);
       margin-top: 0.25rem;
     }
+
+    .settings-meta.expiry-soon,
+    .settings-meta.expiry-today,
+    .settings-meta.expiry-expired { color: var(--error); font-weight: 600; }
+    .settings-meta.expiry-ok { color: var(--success); }
+
+    .settings-token {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .settings-card .btn-forget { color: var(--error); }
+
+    .token-actions .btn { flex: 1 1 auto; justify-content: center; }
+
+    .settings-field .url-input,
+    .settings-token .btn,
+    .token-actions .btn,
+    .settings-status .btn { min-height: 44px; }
+
+    .settings-status .settings-actions { margin: 0.5rem 0 0; }
+
+    .settings-howto {
+      margin-top: 0.5rem;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .settings-howto summary {
+      cursor: pointer;
+      padding: 0.7rem 0;
+      font-weight: 600;
+    }
+
+    .settings-howto ol {
+      padding-left: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .settings-howto a { color: var(--accent); }
 
     .settings-status {
       font-size: 0.85rem;
@@ -3152,7 +3195,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.81.2';
+    const APP_VERSION = '1.82.0';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -4992,18 +5035,9 @@
           err.network = true;
           throw err;
         }
-        // Fine-grained tokens report their own expiry on every response, when the
-        // browser is allowed to see the header.
-        const exp = res.headers.get('github-authentication-token-expiration');
-        if (exp) this._noteTokenExpiry(exp);
         if (!res.ok) throw this._fail(this._explain(res.status, res, what), res.status);
         if (res.status === 204) return null;
         return raw ? res.text() : res.json();
-      },
-      _noteTokenExpiry(raw) {
-        const c = this.getConfig();
-        if (!c || c.tokenExpires === raw) return;
-        this.saveConfig({ ...c, tokenExpires: raw });
       },
 
       // The branch's head commit, or null when the repo has no commits at all.
@@ -5032,8 +5066,16 @@
         return { treeSha: commit.tree.sha, entries: tree.tree || [], truncated: !!tree.truncated };
       },
 
-      // Read-only: is the repo reachable, private, and already a library?
-      async checkConnection() {
+      // Read-only: is the repo reachable, private, and already a library? Given
+      // { owner, repo, branch, token }, it tests those instead of the saved ones,
+      // so Settings can try what's typed before saving it.
+      async checkConnection(typed) {
+        if (typed) {
+          const probe = Object.create(this);
+          probe._config = typed;
+          probe._token = () => typed.token;
+          return probe.checkConnection();
+        }
         const cfg = this.getConfig();
         const repo = await this._readRepo();
         const head = await this._headCommit(cfg.branch || 'main');
@@ -7318,14 +7360,9 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           if (!/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) && Date.now() - last > 7 * 24 * 3600e3) {
             setTimeout(() => showToast('No library backup on this device for over a week — Settings → Back up.'), 4000);
           }
-          // GitHub reports a fine-grained token's expiry when the browser may
-          // read that header; two weeks out is the time to make a new one.
-          const exp = (HJSync.getConfig() || {}).tokenExpires;
-          const expMs = exp ? Date.parse(exp.replace(' UTC', 'Z').replace(' ', 'T')) : NaN;
-          if (isFinite(expMs) && expMs - Date.now() < 14 * 24 * 3600e3) {
-            const days = Math.max(0, Math.ceil((expMs - Date.now()) / (24 * 3600e3)));
-            setTimeout(() => showToast(days ? `The GitHub token expires in ${days} day${days !== 1 ? 's' : ''} — make a new one and paste it in Settings.` : 'The GitHub token has expired — make a new one and paste it in Settings.'), 7500);
-          }
+          // The date typed in Settings, from a week out.
+          const exp = tokenExpiry((HJSync.getConfig() || {}).tokenExpires);
+          if (HJSync.hasToken() && exp.warn) setTimeout(() => showToast(`GitHub sync: ${exp.text}`), 7500);
         };
         const openTimer = setTimeout(onOpen, 1500);
         const onOnline = () => { if (wanted()) runSync(); };
@@ -16363,6 +16400,20 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       return m ? { owner: m[1], repo: m[2] } : null;
     };
 
+    // When the GitHub token runs out, from the date typed in Settings: GitHub
+    // hides the expiry header from web pages. The same rules and words as
+    // AlphaBrick's tokenExpiry; the date shown on GitHub is the last usable day (UTC).
+    const tokenExpiry = (date, now = new Date()) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((date || '').trim());
+      if (!m) return { state: 'unknown', warn: false, text: 'Expiry date not set: enter it from the token page so the app can warn before it runs out.' };
+      const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      const days = Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - today) / 864e5);
+      if (days < 0) return { state: 'expired', warn: true, text: `Token expired on ${date} (${-days} day${days === -1 ? '' : 's'} ago). Make a new one.` };
+      if (days === 0) return { state: 'today', warn: true, text: `Token expires today (${date}). Make a new one now.` };
+      if (days <= 7) return { state: 'soon', warn: true, text: `Token expires in ${days} day${days === 1 ? '' : 's'} (${date}).` };
+      return { state: 'ok', warn: false, text: `Token expires ${date} (in ${days} days).` };
+    };
+
     // Settings — per-device: none of it is synced or exported.
     // Settings → Home screen widget. Android only: nothing else has the widget.
     function WidgetSendCard({ sources }) {
@@ -16402,8 +16453,14 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       const [config, setConfig] = useState(() => HJSync.getConfig());
       const [repoInput, setRepoInput] = useState(config ? `${config.owner}/${config.repo}` : '');
       const [branch, setBranch] = useState(config?.branch || 'main');
-      const [device, setDevice] = useState(config?.device || (/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) ? 'phone' : 'desktop'));
-      const [tokenInput, setTokenInput] = useState('');
+      const defaultDevice = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) ? 'phone' : 'desktop';
+      const [device, setDevice] = useState(config?.device || defaultDevice);
+      // The saved token sits in its field as dots, so what the field holds is what Save keeps.
+      const [tokenInput, setTokenInput] = useState(() => HJSync._token());
+      const [showToken, setShowToken] = useState(false);
+      const [expires, setExpires] = useState(config?.tokenExpires || '');
+      // The line under Save / Test connection / Forget token: { busy } | { ask } | { ok, message }.
+      const [note, setNote] = useState(null);
       const [hasToken, setHasToken] = useState(() => HJSync.hasToken());
       const [lastBackup, setLastBackup] = useState(() => HJSync.lastBackupAt());
       const [fingerprint, setFingerprint] = useState('');
@@ -16512,58 +16569,91 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         input.click();
       };
 
-      const handleSave = () => {
+      // The GitHub fields as typed, or null after saying what's wrong with them.
+      const readFields = () => {
+        const wrong = (message) => { setNote({ ok: false, message }); return null; };
         const parsed = parseRepoInput(repoInput);
-        if (!parsed) { showToast('Repository should look like owner/name'); return; }
-        if (parsed.repo.toLowerCase() === 'harkenjot') {
-          showToast("That's the app's own public repo — use your private library repo");
-          return;
-        }
+        if (!parsed) return wrong('Repository must look like owner/name.');
+        if (parsed.repo.toLowerCase() === 'harkenjot') return wrong("That's the app's own public repo. Use your private library repo.");
         const token = tokenInput.trim();
         // Only a fine-grained token can be limited to one repo; a classic one
         // reaches every repo the account owns.
-        if (token && !token.startsWith('github_pat_')) {
-          showToast('Use a fine-grained token (it starts with github_pat_) limited to the library repo');
-          return;
-        }
-        const repoChanged = !config || !HJSyncCore.sameRepo(`${config.owner}/${config.repo}`, `${parsed.owner}/${parsed.repo}`);
+        if (token && !token.startsWith('github_pat_')) return wrong('Use a fine-grained token (it starts with github_pat_) limited to the library repo.');
+        return { ...parsed, branch: branch.trim() || 'main', token };
+      };
+
+      const handleSave = () => {
+        const typed = readFields();
+        if (!typed) return;
+        const { token, ...where } = typed;
+        const repoChanged = !config || !HJSyncCore.sameRepo(`${config.owner}/${config.repo}`, `${where.owner}/${where.repo}`);
         // Pointing sync at a repo is the moment to have a copy of the library
         // that no sync code has touched.
         if (repoChanged) backupNow('before-sync');
         const next = {
           mode: config?.mode || 'off',
-          owner: parsed.owner,
-          repo: parsed.repo,
-          branch: branch.trim() || 'main',
-          device: device.trim() || 'device',
+          ...where,
+          device: device.trim() || defaultDevice,
           deviceId: config?.deviceId || generateId(),
+          tokenExpires: expires,
         };
         HJSync.saveConfig(next);
         setConfig(next);
         setRepoInput(`${next.owner}/${next.repo}`);
-        if (token) {
-          HJSync.setToken(token);
-          setTokenInput('');
-          setHasToken(true);
+        setBranch(next.branch);
+        setDevice(next.device);
+        if (token) HJSync.setToken(token); else HJSync.clearToken();
+        setTokenInput(token);
+        setHasToken(!!token);
+        setNote({ ok: true, message: repoChanged ? 'Saved on this device. A backup of the library was downloaded first.' : 'Saved on this device.' });
+      };
+
+      // Tests what's typed, saved or not.
+      const handleTest = async () => {
+        const typed = readFields();
+        if (!typed) return;
+        setNote({ busy: true, message: 'Testing…' });
+        try {
+          const r = await HJSync.checkConnection(typed);
+          setNote({
+            ok: true,
+            message: `Token works. ${r.repo} (private), branch ${typed.branch}: ` + (r.initialised
+              ? `a library of ${r.sources} source${r.sources !== 1 ? 's' : ''}.`
+              : `ready for Initialize${r.empty ? ', no commits yet' : ''}.`),
+          });
+        } catch (e) {
+          setNote({ ok: false, message: e.userMessage || 'Something went wrong talking to GitHub.' });
+          if (!e.userMessage) console.error('GitHub connection test failed:', e);
         }
-        showToast(repoChanged ? 'Backup downloaded — sync settings saved' : 'Sync settings saved');
+      };
+
+      const handleForgetToken = () => {
+        HJSync.clearToken();
+        if (config) {
+          const next = { ...config, tokenExpires: '' };
+          HJSync.saveConfig(next);
+          setConfig(next);
+        }
+        setHasToken(false);
+        setTokenInput('');
+        setShowToken(false);
+        setExpires('');
+        setNote({ ok: true, message: 'Token removed from this device. The repository, branch and device name stay.' });
       };
 
       const handleDisconnect = () => {
-        if (!confirm('Disconnect sync on this device? This removes the repo and token from this browser. Your library here stays exactly as it is.')) return;
+        if (!confirm('Disconnect sync on this device? This removes the repo and token from this browser and stops recording changes for sync. Your library here stays exactly as it is.')) return;
         HJSync.saveConfig(null);
         HJSync.resetStatus();
         HJSync.clearToken();
         setConfig(null);
         setHasToken(false);
         setTokenInput('');
-        showToast('Sync disconnected on this device');
-      };
-
-      const handleRemoveToken = () => {
-        HJSync.clearToken();
-        setHasToken(false);
-        showToast('Token removed from this browser');
+        setShowToken(false);
+        setExpires('');
+        setRepoInput('');
+        setBranch('main');
+        setNote({ ok: true, message: 'Sync disconnected on this device. Your library is untouched.' });
       };
 
       // Runs one GitHub action with the buttons locked and its progress shown.
@@ -16578,19 +16668,8 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           if (!e.userMessage) console.error('GitHub sync action failed:', e);
         } finally {
           setBusy(null);
-          setConfig(HJSync.getConfig()); // may have learned the token's expiry
         }
       };
-
-      const handleCheck = () => runGitHub('Checking…', async () => {
-        const r = await HJSync.checkConnection();
-        return {
-          ok: true,
-          message: r.initialised
-            ? `Connected to ${r.repo} (private). It holds a library of ${r.sources} source${r.sources !== 1 ? 's' : ''}.`
-            : `Connected to ${r.repo} (private). It is ready for Initialize${r.empty ? ' — no commits yet' : ''}.`,
-        };
-      });
 
       // Initialize only ever works once, into an empty repo. Once this device
       // holds a record of the configured repo (it initialized it, or has pulled
@@ -16658,6 +16737,8 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         { id: 'sync', label: 'Sync' },
       ];
       const mode = config?.mode || 'off';
+      const expiry = tokenExpiry(expires);
+      const testing = !!(note && note.busy);
       const log = config ? HJSync.log() : [];
       const lastPull = HJSync.lastPullAt();
 
@@ -16745,8 +16826,10 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
               </span>
             </div>
 
+            {/* The same fields, buttons and words as AlphaBrick's GitHub sync, in the
+                same order; keep the two alike (app style guide). */}
             <div className="settings-field">
-              <label htmlFor="sync-repo">Library repository</label>
+              <label htmlFor="sync-repo">Repository</label>
               <input
                 id="sync-repo"
                 className="url-input"
@@ -16766,76 +16849,110 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                 className="url-input"
                 value={branch}
                 onChange={e => setBranch(e.target.value)}
+                placeholder="main"
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
               />
+              <span className="settings-meta">Almost always main.</span>
             </div>
 
             <div className="settings-field">
               <label htmlFor="sync-token">Access token</label>
-              <input
-                id="sync-token"
-                className="url-input"
-                type="password"
-                value={tokenInput}
-                onChange={e => setTokenInput(e.target.value)}
-                placeholder={hasToken ? 'Saved — paste a new one to replace it' : 'github_pat_…'}
-                autoComplete="off"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-              />
+              <div className="settings-token">
+                <input
+                  id="sync-token"
+                  className="url-input"
+                  type={showToken ? 'text' : 'password'}
+                  value={tokenInput}
+                  onChange={e => setTokenInput(e.target.value)}
+                  placeholder="github_pat_…"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                <button type="button" className="btn btn-secondary" aria-label={showToken ? 'Hide token' : 'Show token'} onClick={() => setShowToken(!showToken)}>{showToken ? 'Hide' : 'Show'}</button>
+              </div>
               <span className="settings-meta">
-                A fine-grained token limited to the library repo. Kept only in this browser — never exported, synced or logged.
+                A fine-grained token with Contents read and write on the library repo only. Kept only in this browser, and sent only to GitHub. A read-only token can pull but can’t sync.
               </span>
             </div>
 
             <div className="settings-field">
-              <label htmlFor="sync-device">This device's name</label>
+              <label htmlFor="sync-expires">Token expires on</label>
+              <input
+                id="sync-expires"
+                className="url-input"
+                type="date"
+                value={expires}
+                onChange={e => setExpires(e.target.value)}
+              />
+              {(tokenInput.trim() || expires) && <span className={`settings-meta expiry-${expiry.state}`}>{expiry.text}</span>}
+            </div>
+
+            <div className="settings-field">
+              <label htmlFor="sync-device">This device’s name</label>
               <input
                 id="sync-device"
                 className="url-input"
                 value={device}
                 onChange={e => setDevice(e.target.value)}
-                placeholder="desktop"
+                placeholder={defaultDevice}
                 autoCapitalize="off"
                 spellCheck={false}
               />
-              <span className="settings-meta">Recorded beside each change, so the repo shows which device made it.</span>
+              <span className="settings-meta">Added to each change, so the repo shows which device made it.</span>
             </div>
 
-            <div className="settings-actions">
-              <button className="btn btn-primary" onClick={handleSave}>Save</button>
-              {hasToken && <button className="btn btn-secondary" onClick={handleRemoveToken}>Remove token</button>}
-              {config && <button className="btn btn-secondary" onClick={handleDisconnect}>Disconnect</button>}
+            <div className="settings-actions token-actions">
+              <button className="btn btn-primary" onClick={handleSave} disabled={testing}>Save</button>
+              <button className="btn btn-secondary" onClick={handleTest} disabled={testing}>Test connection</button>
+              <button className="btn btn-secondary btn-forget" onClick={() => setNote({ ask: true })} disabled={testing || !hasToken}>Forget token</button>
             </div>
-            {config && (
-              <p className="settings-meta">
-                Set up for <strong>{config.owner}/{config.repo}</strong> ({config.branch}) as “{config.device}”. Local changes are being recorded for sync; a full restore is off while a repo is set.
-                {config.tokenExpires && <> Token expires {(() => {
-                  // GitHub writes "2026-11-27 12:00:00 UTC", which not every browser's Date parses.
-                  const d = new Date(config.tokenExpires.replace(' UTC', 'Z').replace(' ', 'T'));
-                  return isNaN(d) ? config.tokenExpires : d.toLocaleDateString();
-                })()}.</>}
-              </p>
-            )}
+            <div aria-live="polite">
+              {note && note.message && <p className={`settings-status ${note.busy ? '' : note.ok ? 'ok' : 'error'}`}>{note.message}</p>}
+              {note && note.ask && (
+                <div className="settings-status" role="group" aria-label="Forget token">
+                  <p>Forget the token on this device? Sync stops here until you paste one again. Your library stays, and changes you make meanwhile are kept to send later. The token itself stays valid on GitHub.</p>
+                  <div className="settings-actions">
+                    <button className="btn btn-secondary btn-forget" onClick={handleForgetToken}>Forget it</button>
+                    <button className="btn btn-secondary" onClick={() => setNote(null)}>Cancel</button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <details className="settings-howto">
+              <summary>How to make a token</summary>
+              <ol>
+                <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub → Fine-grained tokens → Generate new token</a>.</li>
+                <li>Name it for this device, e.g. <code>harkenjot-library-phone</code>, and set an expiry date.</li>
+                <li>Repository access: <em>Only select repositories</em> → your library repo and no other.</li>
+                <li>Permissions → Repository → <em>Contents: Read and write</em>. Nothing else (GitHub adds <em>Metadata: Read-only</em> by itself).</li>
+                <li>Generate the token and paste it above.</li>
+                <li>Copy its expiry date into “Token expires on”. GitHub doesn’t let a web page read it, so the app warns you from this date, starting 7 days before.</li>
+              </ol>
+            </details>
           </section>
 
           {config && (
             <section className="settings-card">
               <h2>Repository</h2>
               <p className="settings-help">
-                Check Connection only reads. Initialize is the one-time move of a library into the repo — run it once, from the device whose library is most complete, into a repo that has never held one. Every other device joins with Pull-only.
+                Initialize is the one-time move of a library into the repo — run it once, from the device whose library is most complete, into a repo that has never held one. Every other device joins with Pull-only.
               </p>
               <p className="settings-meta">
                 <a href={HJSync.indexUrl()} target="_blank" rel="noopener noreferrer">View INDEX.md</a> — every source with its status, note count and a link to its folder. Sync rewrites it whenever the library changes.
               </p>
               <div className="settings-actions repo-actions">
                 {mode !== 'off' && <button className="btn btn-primary" onClick={() => handlePull()} disabled={!!busy || !hasToken}>{mode === 'sync' ? 'Sync' : 'Pull'}</button>}
-                <button className="btn btn-secondary" onClick={handleCheck} disabled={!!busy || !hasToken}>Check Connection</button>
                 <button className={`btn ${mode === 'off' && !initialized ? 'btn-primary' : 'btn-secondary'}`} onClick={handleInitialise} disabled={!!busy || !hasToken || initialized} title={initialized ? 'Already done — this repo holds the library' : undefined}>Initialize</button>
+                <button className="btn btn-secondary btn-forget" onClick={handleDisconnect} disabled={!!busy}>Disconnect</button>
               </div>
+              <p className="settings-meta">
+                Disconnect goes further than Forget token: it also forgets the repo and stops recording changes on this device, which turns Restore from backup back on. Your library stays.
+              </p>
               {!hasToken && <p className="settings-meta">Add an access token above first.</p>}
               {busy && <p className="settings-status">{syncStatus.state === 'syncing' ? syncStatus.message : busy.label}</p>}
               {result && (

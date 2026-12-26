@@ -193,7 +193,7 @@ Line numbers are approximate — they drift as the file grows. Search for the na
 | 6701–7209 | `NotebookLMModal` — Modal for tagging local audio as a Gemini Notebook podcast and linking its notebook URL/source |
 | 7210–10668 | `ReaderView` — Article/PDF reader (incl. X.com posts/Articles) with TTS and voice notes |
 | 10669–14367 | `MediaView` — YouTube / podcast / X.com video / local audio player with timestamped notes |
-| 14368–14695 | `SettingsView` — Appearance (theme), Library backup and Restore from backup, sync settings and mode, and the Repository card (Sync or Pull / Check Connection / Initialize on one row, sync log) |
+| 14368–14695 | `SettingsView` — Appearance (theme), Library backup and Restore from backup, sync settings and mode, and the Repository card (Sync or Pull / Initialize / Disconnect on one row, sync log) |
 | 14696–15165 | `LibraryView` — Source and note management, the toolbar (Search · Filter · Copy · Sync), copy selection, the **Unloaded links** panel |
 | 15166–15370 | `NoteSidebar` — Notes display, editing, and navigation |
 | 15372 | `ReactDOM.createRoot` render call |
@@ -1101,8 +1101,10 @@ refused while a repo is set.
 - **When the app goes to the background with unsent changes** (`hasUnsent()`), because a phone may kill
   the tab without another event.
 
-**A token close to expiry** brings a toast on open, from two weeks out. That needs the browser to be
-allowed to read the expiry header. A revoked or expired token turns the dot red; the app keeps working
+**A token close to expiry** brings a toast on open, from a week out. The date is typed into Settings
+(`tokenExpires` in the sync config, `YYYY-MM-DD`; v1.82.0), because GitHub hides the expiry header from
+web pages: the automatic warning before that never worked. `tokenExpiry` has AlphaBrick's rules and
+words. A revoked or expired token turns the dot red; the app keeps working
 locally and loses nothing, and the next sync after a new token is pasted sends what waited.
 
 **A button's result in Settings is replaced by the live status once a later pull reports.** Without
@@ -1135,14 +1137,24 @@ The last 20 events are kept in `harkenjot_sync_log`. On desktop, sync being on a
 when the last backup is more than a week old.
 
 **Every GitHub call goes through `HJSync._gh`.** It uses `fetchWithTimeout`, turns status codes into
-what they mean for the token holder (a fine-grained token answers 404 for a repo outside its scope),
-and records the token's expiry from `github-authentication-token-expiration` when the browser is
-allowed to read that header. Thrown errors carry a `userMessage` and never a header or the token.
+what they mean for the token holder (a fine-grained token answers 404 for a repo outside its scope).
+Thrown errors carry a `userMessage` and never a header or the token.
 
 **The repo's README is the agent contract** (`LIBRARY_REPO_README`). It covers the layout, the register
 format, how to add a source and set `copiedAt`, and the rules: never write `notes.json`, never delete
 files, and never overwrite an unseen change (a non-force git push, or a contents-API write with the
 file's `sha`). Initialize writes it once; the app never merges it afterwards.
+
+**The GitHub sync fields match AlphaBrick's** (v1.82.0): Repository, Branch, Access token, Token expires
+on, This device's name, then Save · Test connection · Forget token, one message line, and a folded "How
+to make a token". Same words, same order; change both apps together. The saved token sits in its field as
+dots with a Show button, so saving an emptied field removes it. Test connection tries what is typed,
+saved or not (`checkConnection(typed)`). Mode, the Repository card and Disconnect are HarkenJot's own,
+because only HarkenJot syncs a local library.
+
+**Forget token and Disconnect differ.** Forget token removes the token and its expiry date; the repo stays
+set, so changes are still recorded and go up once a new token is pasted. Disconnect also removes the
+repo, branch, device name and mode, so recording stops and Restore from backup works again.
 
 **The token** lives in `localStorage` under `harkenjot_gh_token` only. It is never in `HJStore`, an
 export, a URL or a log line. Pointing Settings at a new repo downloads a `-before-sync` backup first.
