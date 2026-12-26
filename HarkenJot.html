@@ -3205,7 +3205,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.82.2';
+    const APP_VERSION = '1.82.3';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -3367,6 +3367,19 @@
     };
     const nextReadStatus = (status) =>
       status === 'unread' ? 'inProgress' : status === 'inProgress' ? 'read' : 'unread';
+    // Every copy goes through here, so none says it worked when it didn't.
+    // Resolves to whether the text reached the clipboard.
+    const COPY_FAILED = "Couldn't copy — the browser blocked the clipboard";
+    const NOTEBOOK_COPY_FAILED = "Couldn't copy the URL — copy it from the source's own page, then add it in Gemini Notebook";
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     /* HJCOPY-START */
     // Everything between the HJCOPY markers is pure (no DOM, storage or network),
     // so a Node harness can slice it out and check the copy format against
@@ -12175,7 +12188,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                     <span>{content.sentences?.length ?? 0} sentences</span>
                     {!sources?.find(s => s.linkedSourceId === currentSource?.id) && (
                       content.url && !content.url.startsWith('blob:') ? (
-                        <button type="button" title="Open in Gemini Notebook (copies URL)" onClick={() => { navigator.clipboard.writeText(content.url).catch(() => {}); window.open(NOTEBOOK_HOME_URL, '_blank', 'noopener noreferrer'); showToast('URL copied — tap “Create new” in Gemini Notebook, then paste it as a source'); }}><Icons.NotebookLM /></button>
+                        <button type="button" title="Open in Gemini Notebook (copies URL)" onClick={() => { copyText(content.url).then(ok => showToast(ok ? 'URL copied — tap “Create new” in Gemini Notebook, then paste it as a source' : NOTEBOOK_COPY_FAILED)); window.open(NOTEBOOK_HOME_URL, '_blank', 'noopener noreferrer'); }}><Icons.NotebookLM /></button>
                       ) : (
                         <button type="button" title="Open Gemini Notebook" onClick={() => { window.open(NOTEBOOK_HOME_URL, '_blank', 'noopener noreferrer'); }}><Icons.NotebookLM /></button>
                       )
@@ -15849,7 +15862,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                       <span className="library-item-type youtube">YouTube</span>
                       {currentSource.channelName && (currentSource.url ? <a className="meta-name" title={currentSource.channelName} href={currentSource.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none' }}>{currentSource.channelName}</a> : <span className="meta-name" title={currentSource.channelName}>{currentSource.channelName}</span>)}
                       {duration > 0 && <span>{formatTime(duration)}</span>}
-                      {currentSource.url && <button type="button" title="Open in Gemini Notebook (copies URL)" onClick={() => { navigator.clipboard.writeText(currentSource.url).catch(() => {}); window.open(NOTEBOOK_HOME_URL, '_blank', 'noopener noreferrer'); showToast('URL copied — tap “Create new” in Gemini Notebook, then paste it as a source'); }}><Icons.NotebookLM /></button>}
+                      {currentSource.url && <button type="button" title="Open in Gemini Notebook (copies URL)" onClick={() => { copyText(currentSource.url).then(ok => showToast(ok ? 'URL copied — tap “Create new” in Gemini Notebook, then paste it as a source' : NOTEBOOK_COPY_FAILED)); window.open(NOTEBOOK_HOME_URL, '_blank', 'noopener noreferrer'); }}><Icons.NotebookLM /></button>}
                     </div>
                   </div>
                 </div>
@@ -16048,7 +16061,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                     {currentSource?.notebookLMUrl ? (
                       <button type="button" title="Edit Gemini Notebook URL" onClick={() => { setNotebookLMStep('url'); setShowNotebookLMModal(true); }}><Icons.Pencil /></button>
                     ) : (podcastAudio.link || currentSource?.url) ? (
-                      <button type="button" title="Open in Gemini Notebook (copies URL)" onClick={() => { const u = podcastAudio.link || currentSource?.url; navigator.clipboard.writeText(u).catch(() => {}); window.open(NOTEBOOK_HOME_URL, '_blank', 'noopener noreferrer'); showToast('URL copied — tap “Create new” in Gemini Notebook, then paste it as a source'); }}><Icons.NotebookLM /></button>
+                      <button type="button" title="Open in Gemini Notebook (copies URL)" onClick={() => { const u = podcastAudio.link || currentSource?.url; copyText(u).then(ok => showToast(ok ? 'URL copied — tap “Create new” in Gemini Notebook, then paste it as a source' : NOTEBOOK_COPY_FAILED)); window.open(NOTEBOOK_HOME_URL, '_blank', 'noopener noreferrer'); }}><Icons.NotebookLM /></button>
                     ) : !isNotebookSource(currentSource) ? (
                       <button type="button" title="Open Gemini Notebook" onClick={() => { window.open(NOTEBOOK_HOME_URL, '_blank', 'noopener noreferrer'); }}><Icons.NotebookLM /></button>
                     ) : (
@@ -17142,10 +17155,8 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           return acc;
         }, {})).flat();
         if (!chosen.length) return;
-        try {
-          await navigator.clipboard.writeText(formatForCopy(chosen));
-        } catch (e) {
-          showToast("Couldn't copy — the browser blocked the clipboard");
+        if (!await copyText(formatForCopy(chosen))) {
+          showToast(COPY_FAILED);
           return;
         }
         const noteCount = chosen.reduce((n, s) => n + getNotesForSource(s.id).length, 0);
@@ -17283,10 +17294,11 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                   className="note-action-btn"
                   style={{ marginLeft: 'auto' }}
                   title="Copy every report — URL, where it failed, and the trace of the attempt"
-                  onClick={(e) => {
+                  onClick={async (e) => {
                     e.stopPropagation();
-                    navigator.clipboard.writeText(failedLinks.map(formatFailedLinkReport).join('\n\n---\n\n'));
-                    showToast(`Copied ${failedLinks.length} report${failedLinks.length !== 1 ? 's' : ''}`);
+                    const n = failedLinks.length;
+                    const ok = await copyText(failedLinks.map(formatFailedLinkReport).join('\n\n---\n\n'));
+                    showToast(ok ? `Copied ${n} report${n !== 1 ? 's' : ''}` : COPY_FAILED);
                   }}
                 >
                   <Icons.Copy /> All reports
@@ -17314,14 +17326,14 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                         </button>
                         <button
                           className="note-action-btn"
-                          onClick={() => { navigator.clipboard.writeText(entry.url); showToast('Link copied'); }}
+                          onClick={async () => showToast(await copyText(entry.url) ? 'Link copied' : COPY_FAILED)}
                           title="Copy just the URL"
                         >
                           <Icons.Link /> Link
                         </button>
                         <button
                           className="note-action-btn"
-                          onClick={() => { navigator.clipboard.writeText(formatFailedLinkReport(entry)); showToast('Report copied'); }}
+                          onClick={async () => showToast(await copyText(formatFailedLinkReport(entry)) ? 'Report copied' : COPY_FAILED)}
                           title="Copy the URL, where it failed, and the trace of the attempt"
                         >
                           <Icons.Copy /> Report
@@ -17536,17 +17548,15 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         }
       };
 
-      const copyNote = (note) => {
-        navigator.clipboard.writeText(formatSourceForCopy(currentSource, [note], sources));
-        showToast('Note copied to clipboard');
+      const copyNote = async (note) => {
+        const ok = await copyText(formatSourceForCopy(currentSource, [note], sources));
+        showToast(ok ? 'Note copied to clipboard' : COPY_FAILED);
       };
 
       // The whole source with its notes, in the same format as the library's Copy.
       const copySource = async () => {
-        try {
-          await navigator.clipboard.writeText(formatSourceForCopy(currentSource, notes, sources));
-        } catch (e) {
-          showToast("Couldn't copy — the browser blocked the clipboard");
+        if (!await copyText(formatSourceForCopy(currentSource, notes, sources))) {
+          showToast(COPY_FAILED);
           return;
         }
         showToast(`Copied with ${notes.length} note${notes.length !== 1 ? 's' : ''}`);
