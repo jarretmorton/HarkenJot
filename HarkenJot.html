@@ -2540,7 +2540,17 @@
 
     .settings-card .btn-forget { color: var(--error); }
 
-    .token-actions .btn { flex: 1 1 auto; justify-content: center; }
+    /* Always one row: on a narrow phone or with large text the label wraps
+       inside its button rather than the button dropping to a second line. */
+    .token-actions { flex-wrap: nowrap; gap: clamp(0.3rem, 1.5vw, 0.5rem); }
+    .token-actions .btn {
+      flex: 1 1 auto;
+      min-width: min-content;
+      padding: 0.5rem clamp(0.3rem, 2vw, 0.75rem);
+      justify-content: center;
+      white-space: normal;
+      line-height: 1.2;
+    }
 
     .settings-field .url-input,
     .settings-token .btn,
@@ -3195,7 +3205,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.82.0';
+    const APP_VERSION = '1.82.1';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
