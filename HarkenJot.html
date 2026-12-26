@@ -2411,6 +2411,16 @@
       padding-bottom: 1rem;
     }
 
+    .settings-title {
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      font-family: 'Crimson Pro', serif;
+      font-size: 1.6rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
     .settings-card {
       width: 100%;
       max-width: 640px;
@@ -3142,7 +3152,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.81.1';
+    const APP_VERSION = '1.81.2';
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const safeHostname = (url) => {
       try {
@@ -16653,6 +16663,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
 
       return (
         <div className="settings-view">
+          <h1 className="settings-title">Settings</h1>
           <section className="settings-card">
             <h2>Appearance</h2>
             <div className="settings-field settings-field-last">
@@ -16677,6 +16688,8 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
               </span>
             </div>
           </section>
+
+          {/android/i.test(navigator.userAgent) && <WidgetSendCard sources={sources} />}
 
           <section className="settings-card">
             <h2>Library backup</h2>
@@ -16705,8 +16718,6 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
               This library: {sources.length} source{sources.length !== 1 ? 's' : ''} · {notes.length} note{notes.length !== 1 ? 's' : ''} · fingerprint <code>{fingerprint || '…'}</code>
             </p>
           </section>
-
-          {/android/i.test(navigator.userAgent) && <WidgetSendCard sources={sources} />}
 
           <section className="settings-card">
             <h2>GitHub sync</h2>
