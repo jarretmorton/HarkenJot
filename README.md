@@ -118,9 +118,9 @@ Sync keeps the library in a **private** GitHub repository, so every device you u
 To set it up:
 
 1. **Create a private repository** for the library, for example `harkenjot-library`. Check that it says *Private*: the library holds every note you take.
-2. **Create a fine-grained personal access token** (GitHub → Settings → Developer settings). Give it access to that one repository only, with **Contents: Read and write**, and an expiry date.
+2. **Create a fine-grained personal access token** (GitHub → Settings → Developer settings). Give it access to that one repository only, with **Contents: Read and write**, and an expiry date. The steps are also in Settings, under **How to make a token**.
 3. **On the device with your most complete library:**
-   1. Open **Settings** (the gear) and enter the repository and the token. A backup downloads first.
+   1. Open **Settings** (the gear). Under **GitHub sync**, enter the repository, the token, its expiry date and a name for this device, then press **Save**. A backup downloads first. **Test connection** checks the token.
    2. Press **Initialize**.
    3. Set the mode to **Sync**.
 4. **On every other device:** enter the same repository with its own token, then choose **Pull-only** to take the library in without sending anything back. Switch to **Sync** once you're happy.
