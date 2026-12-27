@@ -682,8 +682,11 @@ repo is set, which Settings can explain in place.
 calls `location.reload()`, so a new version arrives without closing the app. It is the same banner rule
 as the other apps on this origin. Its children are spans, because a button holds phrasing content only.
 
-**The gear toggles Settings.** A second press goes `history.back()`: opening Settings pushed a history
-entry, so back lands on whichever tab it came from, and the browser's own Back agrees with it.
+**The gear only opens Settings** (v1.86.0). Pressed again there it does nothing, so a double click stays in
+Settings; before, a second press went back. Its icon is the one every other app uses.
+
+**Date headings read "Sun, Dec 27, 2026"** with a 2px line under them, the same as the days in DinnerCart's Plan;
+change the two together.
 
 **The notes panel's Copy takes the open source with all its notes** (v1.73.0; the old panel-wide Copy
 and Export went in v1.71.1). It has no log step — logging is the Library's job — and each note keeps
