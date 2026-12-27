@@ -2149,7 +2149,38 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.5rem;
+      color: var(--text-secondary);
+    }
+
+    .empty-state-icon svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    /* The tabs and the empty pages draw their icons at the other apps' weight. */
+    .nav-tab svg,
+    .empty-state-icon svg { stroke-width: 1.75; }
+
+    /* A GitHub token about to run out, or that has. It stays under the banner until
+       the date in Settings is changed, as in AlphaBrick. Car mode hides it. */
+    .expiry-banner {
+      flex: none;
+      padding: 8px 1rem;
+      background: var(--highlight-bg);
+      font-size: var(--fs-md);
+    }
+
+    .expiry-banner.expiry-today,
+    .expiry-banner.expiry-expired { color: var(--error); }
+
+    .expiry-banner button {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent);
+      font-size: inherit;
+      text-decoration: underline;
+      cursor: pointer;
     }
 
     .empty-state h3 {
@@ -3361,7 +3392,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.86.1';
+    const APP_VERSION = '1.87.0';
     const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     // The app's own "are you sure?" box, in place of the browser's confirm() and
@@ -7296,6 +7327,9 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       const latestRef = useRef(null);
       latestRef.current = { sources, notes, failedLinks, currentSourceId: currentSource?.id ?? null };
       const [syncStatus, setSyncStatus] = useState(() => HJSync.status());
+      // The token and its date live in HJSync, not state, so Settings asks for a redraw.
+      const [, setSyncSettingsSaved] = useState(0);
+      const onSyncSettingsSaved = useCallback(() => setSyncSettingsSaved(n => n + 1), []);
       // The id of a linked source this library doesn't hold yet, while a sync
       // looks for it: { id, looked }.
       const [pendingLink, setPendingLink] = useState(() => (linkedAtStart && !restoredSession ? { id: linkedAtStart, looked: false } : null));
@@ -7592,9 +7626,6 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           if (!/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) && Date.now() - last > 7 * 24 * 3600e3) {
             setTimeout(() => showToast('No library backup on this device for over a week — Settings → Back up.'), 4000);
           }
-          // The date typed in Settings, from a week out.
-          const exp = tokenExpiry((HJSync.getConfig() || {}).tokenExpires);
-          if (HJSync.hasToken() && exp.warn) setTimeout(() => showToast(`GitHub sync: ${exp.text}`), 7500);
         };
         const openTimer = setTimeout(onOpen, 1500);
         const onOnline = () => { if (wanted()) runSync(); };
@@ -7984,6 +8015,8 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         return false;
       })();
 
+      const tokenState = tokenExpiry((HJSync.getConfig() || {}).tokenExpires);
+
       return (
         <div className="app-container">
           <header className="header" ref={headerRef}>
@@ -8059,6 +8092,11 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             </button>
             </div>
           </header>
+          {!carMode && HJSync.hasToken() && tokenState.warn && (
+            <div className={`expiry-banner expiry-${tokenState.state}`} role="status">
+              {tokenState.text} {activeTab !== 'settings' && <button type="button" onClick={() => changeTab('settings')}>Settings</button>}
+            </div>
+          )}
 
           <main className="main-content">
             <div className="content-area">
@@ -8169,6 +8207,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                     syncStatus={syncStatus}
                     themePref={themePref}
                     setThemePref={setThemePref}
+                    onSyncSettingsSaved={onSyncSettingsSaved}
                   />
                 </div>
               )}
@@ -12646,7 +12685,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             </div>
           ) : (
             <div className="empty-state">
-              <div className="empty-state-icon">📖</div>
+              <div className="empty-state-icon"><Icons.BookOpen /></div>
               <h3>Article Reader</h3>
               <p>Paste an article, GitHub repo, or PDF link above or load a Word or PDF file to begin. The app will read it aloud and let you take notes while you listen.</p>
             </div>
@@ -16606,7 +16645,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             </div>
           ) : (
             <div className="empty-state">
-              <div className="empty-state-icon">🎙️</div>
+              <div className="empty-state-icon"><Icons.Podcast /></div>
               <h3>Media Player</h3>
               <p>Paste a YouTube, X.com, Spotify, Substack, or podcast RSS feed link above, or load a local audio file to begin. The app will play it and let you take notes while you listen.</p>
             </div>
@@ -16680,7 +16719,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       );
     }
 
-    function SettingsView({ sources, notes, failedLinks, setSources, setNotes, setFailedLinks, showToast, runSync, syncStatus, themePref, setThemePref }) {
+    function SettingsView({ sources, notes, failedLinks, setSources, setNotes, setFailedLinks, showToast, runSync, syncStatus, themePref, setThemePref, onSyncSettingsSaved }) {
       const [config, setConfig] = useState(() => HJSync.getConfig());
       const [repoInput, setRepoInput] = useState(config ? `${config.owner}/${config.repo}` : '');
       const [branch, setBranch] = useState(config?.branch || '');
@@ -16693,6 +16732,8 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       // The line under Save / Test connection / Forget token: { busy } | { ask } | { ok, message }.
       const [note, setNote] = useState(null);
       const [hasToken, setHasToken] = useState(() => HJSync.hasToken());
+      // The strip under the banner follows a new date or token at once.
+      useEffect(onSyncSettingsSaved, [config, hasToken]);
       const [lastBackup, setLastBackup] = useState(() => HJSync.lastBackupAt());
       const [fingerprint, setFingerprint] = useState('');
       // A GitHub action in flight: { label } while running, then { ok, message, link? }.
@@ -17583,13 +17624,13 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
 
           {sources.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state-icon">📚</div>
+              <div className="empty-state-icon"><Icons.Library /></div>
               <h3>Library Empty</h3>
               <p>Your sources and notes will appear here. Start by adding an article or podcast in the Reader or Player tabs.</p>
             </div>
           ) : filteredSources.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state-icon">🔍</div>
+              <div className="empty-state-icon"><Icons.Search /></div>
               <h3>No results</h3>
               <p>{searchQuery.trim() ? `No sources or notes match "${searchQuery}".` : 'No sources match the filter.'}</p>
             </div>
