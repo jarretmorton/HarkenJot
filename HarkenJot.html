@@ -921,7 +921,7 @@
       align-items: flex-start;
       gap: 0.5rem;
       flex-wrap: nowrap;
-      overflow: hidden;
+      overflow-x: clip; /* not hidden: the button's tap area reaches above and below the row */
     }
 
     .source-meta .meta-name {
@@ -951,7 +951,9 @@
     .source-meta button {
       background: none;
       border: none;
-      padding: 0;
+      /* Taps reach past the small icon without moving anything. */
+      padding: 11px 6px;
+      margin: -11px -6px;
       cursor: pointer;
       color: var(--accent);
       display: inline-flex;
@@ -1269,7 +1271,9 @@
       color: var(--text-primary);
       cursor: pointer;
       text-align: left;
-      padding: 0;
+      /* Taps anywhere in its box, and up to 44px high. */
+      padding: 14px 0;
+      margin: -14px 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -2993,6 +2997,15 @@
       flex-wrap: nowrap;
     }
 
+    /* As in .token-actions: with large text the label wraps inside its button. */
+    .backup-actions .btn,
+    .repo-actions .btn {
+      min-width: min-content;
+      padding: 0 clamp(0.3rem, 2vw, 0.75rem);
+      white-space: normal;
+      line-height: 1.2;
+    }
+
     .select-bar-count {
       flex: 1;
       min-width: 0;
@@ -3392,7 +3405,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.87.0';
+    const APP_VERSION = '1.87.1';
     const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     // The app's own "are you sure?" box, in place of the browser's confirm() and
