@@ -4,6 +4,13 @@
 
 HarkenJot is a **single-file web application** for taking notes while consuming audio, video, and text content. The entire application lives in `HarkenJot.html` (~15,400 lines). There is no build system, no package manager, and no backend server. This app is currently only for personal use.
 
+## Style
+
+This app follows the app style guide (`2026-12-25-app-style-guide.md` in the private `notes` repo), shared by
+HarkenJot, DinnerCart, RockID, Addonaut, AtomiTron and AlphaBrick. Before changing anything people can see, read
+the part it touches. Before asking for a look or a merge, do its section "Before Jarret looks": run the style
+check, compare with the sibling apps, look for the same fault in all six, and say what only a real device can show.
+
 ## Architecture
 
 ### Single-File Design
