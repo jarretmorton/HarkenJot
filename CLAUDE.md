@@ -627,6 +627,9 @@ added for a home-screen widget that lists unfinished sources, but any link works
 
 The library belongs to one browser, so a link opened in a different browser finds nothing.
 
+`HarkenJot.html#settings` opens Settings (v1.88.0), with the Library as the entry underneath. DroidWidgets uses it
+while it has no list, because Settings is where the Home screen widget is turned on. It is cleared the same way.
+
 ### The Home screen widget's list
 
 Settings → **Home screen widget** (Android only) hands the unfinished sources to the **DroidWidgets** app
