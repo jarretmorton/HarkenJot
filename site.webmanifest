@@ -1,7 +1,7 @@
 {
   "name": "HarkenJot",
   "short_name": "HarkenJot",
-  "description": "Take notes while you listen, watch, and read.",
+  "description": "Take notes while you listen",
   "start_url": "./HarkenJot.html",
   "scope": "./",
   "display": "standalone",

@@ -11,6 +11,7 @@
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>HarkenJot - Take notes while you listen</title>
+  <meta name="description" content="Take notes while you listen">
 
   <!--
     App icon: an Erica One "H" over a "J" on the accent red. The glyph outlines
@@ -3282,6 +3283,12 @@
       clip: rect(0, 0, 0, 0);
       border: 0;
     }
+
+    /* The device's "reduce motion" setting: no slides, fades or spinning. Smooth
+       scrolling follows it too, through scrollMotion(). */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -3354,7 +3361,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.86.0';
+    const APP_VERSION = '1.86.1';
     const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     // The app's own "are you sure?" box, in place of the browser's confirm() and
@@ -3740,6 +3747,9 @@
     // proxies hang instead of failing fast; capping each attempt keeps fallback chains moving.
     // Accepts standard fetch options; an external options.signal is chained onto the internal
     // AbortController so a raceStaggered winner can cancel losing attempts.
+    // How to scroll to something: at once when the device asks for reduced motion.
+    const scrollMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
     const fetchWithTimeout = async (url, ms = 8000, options = {}) => {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), ms);
@@ -8970,7 +8980,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           setTimeout(() => {
             const sentenceElement = sentenceRefs.current[index];
             if (sentenceElement) {
-              sentenceElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              sentenceElement.scrollIntoView({ behavior: scrollMotion(), block: 'center' });
             }
           }, 100);
         }
@@ -8979,7 +8989,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       // Scroll manual paste textarea into view and focus it when it appears
       useEffect(() => {
         if (showManualInput && manualInputRef.current) {
-          manualInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          manualInputRef.current.scrollIntoView({ behavior: scrollMotion(), block: 'nearest' });
           manualInputRef.current.focus();
         }
       }, [showManualInput]);
@@ -8990,7 +9000,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           const sentenceElement = sentenceRefs.current[currentSentenceIndex];
           if (sentenceElement) {
             isManualScrollingRef.current = false;
-            sentenceElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            sentenceElement.scrollIntoView({ behavior: scrollMotion(), block: 'center' });
           }
         }
       }, [currentSentenceIndex, autoScroll, content]);
@@ -9083,7 +9093,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         setTimeout(() => {
           const sentenceElement = sentenceRefs.current[index];
           if (sentenceElement) {
-            sentenceElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            sentenceElement.scrollIntoView({ behavior: scrollMotion(), block: 'center' });
           }
         }, 100);
       };
