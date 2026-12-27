@@ -1935,7 +1935,6 @@
     }
 
     .library-date-group {
-      margin-bottom: 1rem;
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
@@ -1947,9 +1946,8 @@
       font-size: var(--fs-lg);
       font-weight: 600;
       color: var(--text-secondary);
-      padding-bottom: 0.5rem;
+      padding-bottom: 0.25rem;
       border-bottom: 2px solid var(--border);
-      margin-bottom: 0.75rem;
     }
 
     .library-item {
@@ -3344,7 +3342,8 @@
       // same visual weight as the buttons beside it. Rotated for the collapsed
       // state rather than swapped for a second glyph.
       Chevron: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>,
-      Settings: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>,
+      // The same gear as the other apps, at their 1.75 stroke.
+      Settings: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M19.05 10.12 L21.28 10.50 L21.28 13.50 L19.05 13.88 L18.32 15.66 L19.62 17.50 L17.50 19.62 L15.66 18.32 L13.88 19.05 L13.50 21.28 L10.50 21.28 L10.12 19.05 L8.34 18.32 L6.50 19.62 L4.38 17.50 L5.68 15.66 L4.95 13.88 L2.72 13.50 L2.72 10.50 L4.95 10.12 L5.68 8.34 L4.38 6.50 L6.50 4.38 L8.34 5.68 L10.12 4.95 L10.50 2.72 L13.50 2.72 L13.88 4.95 L15.66 5.68 L17.50 4.38 L19.62 6.50 L18.32 8.34 Z"/><circle cx="12" cy="12" r="3.2"/></svg>,
       Filter: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>,
       Sync: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></svg>,
       Image: () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>,
@@ -3355,7 +3354,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.85.1';
+    const APP_VERSION = '1.86.0';
     const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     // The app's own "are you sure?" box, in place of the browser's confirm() and
@@ -3553,7 +3552,7 @@
     };
 
     const formatDate = (date) => new Date(date).toLocaleDateString('en-US', {
-      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
     });
     // Three-state read indicator: 'unread' | 'inProgress' | 'read'.
     // Status is derived from the legacy isRead boolean when absent, so existing
@@ -8037,9 +8036,8 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             <button
               className={`settings-button ${activeTab === 'settings' ? 'active' : ''}`}
               onClick={() => {
-                // A second press closes Settings. Opening it pushed a history
-                // entry, so going back returns to whichever tab it came from.
-                if (activeTab === 'settings') { history.back(); return; }
+                // Already open: nothing to do, so a double click stays here.
+                if (activeTab === 'settings') return;
                 changeTab('settings');
                 setCarMode(false);
               }}
@@ -16675,8 +16673,8 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
     function SettingsView({ sources, notes, failedLinks, setSources, setNotes, setFailedLinks, showToast, runSync, syncStatus, themePref, setThemePref }) {
       const [config, setConfig] = useState(() => HJSync.getConfig());
       const [repoInput, setRepoInput] = useState(config ? `${config.owner}/${config.repo}` : '');
-      const [branch, setBranch] = useState(config?.branch || 'main');
-      const defaultDevice = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) ? 'phone' : 'desktop';
+      const [branch, setBranch] = useState(config?.branch || '');
+      const defaultDevice = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) ? 'Phone' : 'Desktop';
       const [device, setDevice] = useState(config?.device || defaultDevice);
       // The saved token sits in its field as dots, so what the field holds is what Save keeps.
       const [tokenInput, setTokenInput] = useState(() => HJSync._token());
@@ -17005,7 +17003,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                 ))}
               </div>
               <span className="settings-meta">
-                System follows this device’s light or dark setting.
+                System follows this device’s setting.
               </span>
             </div>
           </section>
@@ -17015,7 +17013,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           <section className="settings-card">
             <h2>GitHub sync</h2>
             <p className="settings-help">
-              Keeps the library in a private GitHub repo shared by your devices.
+              Keeps your library in a private GitHub repo, shared by your devices.
             </p>
 
             <div className="settings-field">
@@ -17047,7 +17045,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                 className="url-input"
                 value={repoInput}
                 onChange={e => setRepoInput(e.target.value)}
-                placeholder="owner/harkenjot-library"
+                placeholder="Owner/name"
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
@@ -17061,12 +17059,11 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
                 className="url-input"
                 value={branch}
                 onChange={e => setBranch(e.target.value)}
-                placeholder="main"
+                placeholder="Almost always main"
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
               />
-              <span className="settings-meta">Almost always main.</span>
             </div>
 
             <div className="settings-field">
@@ -17139,7 +17136,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
               <summary>How to make a token</summary>
               <ol>
                 <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub → Fine-grained tokens → Generate new token</a>.</li>
-                <li>Name it for this device, e.g. <code>harkenjot-library-phone</code>, and set an expiry date.</li>
+                <li>Name it for this device, e.g. <em>harkenjot-library-phone</em>, and set an expiry date.</li>
                 <li>Repository access: <em>Only select repositories</em> → your library repo and no other.</li>
                 <li>Permissions → Repository → <em>Contents: Read and write</em>. Nothing else (GitHub adds <em>Metadata: Read-only</em> by itself).</li>
                 <li>Generate the token and paste it above.</li>
@@ -17152,7 +17149,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             <section className="settings-card">
               <h2>Repository</h2>
               <p className="settings-help">
-                Initialize is the one-time move of a library into the repo — run it once, from the device whose library is most complete, into a repo that has never held one. Every other device joins with Pull-only.
+                Initialize is the one-time move of a library into the repo. Run it once, from the device whose library is most complete, into a repo that has never held one. Every other device joins with Pull-only.
               </p>
               <p className="settings-meta">
                 <a href={HJSync.indexUrl()} target="_blank" rel="noopener noreferrer">View INDEX.md</a> — every source with its status, note count and a link to its folder. Sync rewrites it whenever the library changes.
