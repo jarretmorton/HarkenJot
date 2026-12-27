@@ -310,7 +310,8 @@ there were 10 button heights, 22 text sizes and 5 icon sizes.
   title). In rem, so they follow the browser's font size.
 - **Buttons:** `--btn-sm` 28 (on cards and notes), `--btn-md` 36 (every other button), `--btn-lg` 44 (fields,
   a button beside a field, the note buttons). Set as `min-height`, so larger text can grow them.
-- **Icons:** 16 in buttons (the `Icons` default), 20 in tabs, the gear and skip, 24 in Play.
+- **Icons:** 16 in buttons (the `Icons` default), 20 in tabs, the gear and skip, 24 in Play and on empty pages.
+  Tabs and empty pages draw them at stroke 1.75, the other apps' weight. No emoji.
 - **Exceptions:** article text, car mode, the round Play button (52), the phone tabs (52, icon above the
   name), and marks such as the read checkbox.
 
@@ -1142,7 +1143,8 @@ refused while a repo is set.
 - **When the app goes to the background with unsent changes** (`hasUnsent()`), because a phone may kill
   the tab without another event.
 
-**A token close to expiry** brings a toast on open, from a week out. The date is typed into Settings
+**A token close to expiry** shows a strip under the banner (`.expiry-banner`, v1.87.0), from a week out until
+the date in Settings changes, as in AlphaBrick. Car mode hides it. The date is typed into Settings
 (`tokenExpires` in the sync config, `YYYY-MM-DD`; v1.82.0), because GitHub hides the expiry header from
 web pages: the automatic warning before that never worked. `tokenExpiry` has AlphaBrick's rules and
 words. A revoked or expired token turns the dot red; the app keeps working
