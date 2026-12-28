@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HarkenJot</title>
+  <meta name="description" content="Take notes while you listen">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="icon-android-192.png">
+  <!--
+    Only forwards, so the short link (HarkenJot/) opens the app. The app stays in HarkenJot.html: installed copies and saved
+    links point there. The script keeps anything after ? or #, and replace() keeps Back working.
+  -->
+  <script>location.replace('HarkenJot.html' + location.search + location.hash);</script>
+  <noscript><meta http-equiv="refresh" content="0; url=HarkenJot.html"></noscript>
+</head>
+<body>
+  <p><a href="HarkenJot.html">Open HarkenJot</a></p>
+</body>
+</html>

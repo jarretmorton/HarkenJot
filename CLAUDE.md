@@ -21,6 +21,7 @@ Everything — HTML, CSS, and JavaScript (React/JSX) — is in one file: `Harken
 
 ```
 HarkenJot.html          # The entire application
+index.html              # Only forwards the short link (…/HarkenJot/) to HarkenJot.html, keeping ? and #
 README.md               # Project documentation
 LICENSE                 # MIT
 CLAUDE.md               # This file
