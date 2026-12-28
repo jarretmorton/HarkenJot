@@ -4,7 +4,7 @@
 
 **Take notes while you listen**
 
-**[Open HarkenJot →](https://jarretmorton.github.io/HarkenJot/HarkenJot.html)** It runs in your browser, with nothing to install or sign up for.
+**[Open HarkenJot →](https://jarretmorton.github.io/HarkenJot/)** It runs in your browser, with nothing to install or sign up for.
 
 HarkenJot is a web app for taking notes on audio, video and text as you go. Record or type a note and it stays linked to the moment you made it. It works entirely in the browser, with no server behind it.
 
