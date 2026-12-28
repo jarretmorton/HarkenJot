@@ -509,6 +509,14 @@ loads on demand from `cdn.jsdelivr.net`.
   switch) and drops a lock granted after playback already stopped. The old per-view
   helpers lacked all three, which is why the screen sometimes timed out mid-playback
   and sometimes stayed on after it.
+
+  **Paused playback stays resumable from earbuds** through `usePausedKeepAwake(isPlaying)`, in both
+  views. Chrome for Android (139+) freezes a hidden page that isn't playing audio after one minute,
+  and a frozen page never runs its media-session `play` handler. So while paused *and* hidden, the
+  hook runs an inaudible Web Audio signal, for up to 30 minutes per pause. Don't use the silent
+  `<audio>` anchor for this: a playing element makes the media session read "playing", so the card
+  shows pause while paused, and Chrome can send `pause` when earbuds disconnect, which the reader's
+  handler treats as resume.
 - Clipboard API (copy notes)
 - FileReader (PDF, local audio, and library JSON import)
 - Fetch API with CORS proxy fallbacks

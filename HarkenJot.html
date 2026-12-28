@@ -3405,7 +3405,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.88.0';
+    const APP_VERSION = '1.88.1';
     const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     // The app's own "are you sure?" box, in place of the browser's confirm() and
@@ -6980,6 +6980,60 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       return { acquire, release };
     }
 
+    // Keeps a paused page awake in the background, so the earbuds' (or lock
+    // screen's) play button still reaches it. Chrome for Android freezes a hidden
+    // page that isn't playing audio after a minute; a frozen page can't run its
+    // media-session `play` handler, so the press does nothing.
+    //
+    // Web Audio, not the silent <audio> anchor: a playing element makes Chrome's
+    // media session read "playing", so the card would show pause while paused, and
+    // the anchor would hold audio focus against other apps. The level is non-zero
+    // because Chrome suspends an all-zero context, but below one step of 16-bit
+    // audio, so nothing is heard. Limited, because an open output uses battery.
+    const PAUSED_AWAKE_MS = 30 * 60 * 1000;
+    function usePausedKeepAwake(isPlaying) {
+      const hasPlayedRef = useRef(false);
+      useEffect(() => {
+        if (isPlaying) { hasPlayedRef.current = true; return; }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!hasPlayedRef.current || !AudioCtx) return;
+
+        const until = Date.now() + PAUSED_AWAKE_MS;
+        let ctx = null;
+        let timer = null;
+        const stop = () => {
+          clearTimeout(timer);
+          if (ctx) ctx.close().catch(() => {});
+          ctx = null;
+        };
+        // Only while hidden: a visible page isn't frozen, and voice notes are
+        // recorded with playback paused and the page in front.
+        const update = () => {
+          const left = until - Date.now();
+          if (document.visibilityState !== 'hidden' || left <= 0) { stop(); return; }
+          if (ctx) return;
+          try {
+            ctx = new AudioCtx({ latencyHint: 'playback' });
+            const source = ctx.createConstantSource();
+            source.offset.value = 1e-6;
+            source.connect(ctx.destination);
+            source.start();
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            timer = setTimeout(stop, left);
+          } catch (err) {
+            console.log('Paused keep-awake failed:', err);
+            stop();
+          }
+        };
+        update();
+        document.addEventListener('visibilitychange', update);
+        return () => {
+          document.removeEventListener('visibilitychange', update);
+          stop();
+        };
+      }, [isPlaying]);
+    }
+
     // Media Session API utility for Android Auto / lock screen controls
     const MediaSessionManager = {
       // Silent audio element for TTS media session activation
@@ -9030,6 +9084,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       const wasCancelledRef = useRef(false);
       // Keep the screen on while playing (see useScreenWakeLock)
       const { acquire: requestWakeLock, release: releaseWakeLock } = useScreenWakeLock();
+      usePausedKeepAwake(isPlaying);
       const sentenceRefs = useRef({});
       const readerContainerRef = useRef(null);
       const isManualScrollingRef = useRef(false);
@@ -12818,6 +12873,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       }));
       // Keep the screen on while playing (see useScreenWakeLock)
       const { acquire: requestWakeLock, release: releaseWakeLock } = useScreenWakeLock();
+      usePausedKeepAwake(isPlaying);
       const audioContextRef = useRef(null);
       const analyzerRef = useRef(null);
       const silenceTimeoutRef = useRef(null);
