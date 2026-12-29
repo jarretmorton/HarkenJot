@@ -35,6 +35,8 @@ tests/markdown-text.test.mjs  # Node checks for markdownToReadableText's line jo
 tests/library-order.test.mjs  # Node checks that a pull and the load-time sort keep sources newest first (sliced out of HJSyncCore)
 tests/widget-list.test.mjs  # Node checks for the Home screen widget's list (buildWidgetList, between the HJWIDGET markers)
 tests/resumable-pull.test.mjs  # Node checks that a pull stopped partway resumes from the blob cache (HJSyncCore.readBlobs)
+icon.svg                # The app icon, square: the master
+icon-rounded.svg        # The same with rounded corners: README and index.html's tab icon
 apple-touch-icon.png    # 180×180 iOS home-screen icon (full bleed)
 icon-android-192.png    # Android / PWA icon (padded + badge-aware)
 icon-android-512.png    # Android / PWA icon (padded + badge-aware)
@@ -45,6 +47,10 @@ icon-android-512.png    # Android / PWA icon (padded + badge-aware)
 The mark is an Erica One "H" in cream over an ink "J" on the accent red. Glyph
 outlines are **traced to raw SVG paths**, so the icon never depends on a webfont
 being available at runtime.
+
+**Square master, rounded where it's shown** (v1.89.1). `icon.svg` is square, and so are the PNGs, because a phone
+rounds them itself. The banner, the browser tab and the README are rounded, 22% of the width, as in every Friendly
+app: `icon-rounded.svg` and the inline favicon are `icon.svg` with an `rx` on the background `<rect>`.
 
 Two rules for regenerating it:
 
