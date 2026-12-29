@@ -273,13 +273,14 @@ the user actually used last.
 | `sync_clock` | `harkenjot_sync_clock` | GitHub sync's record of local changes — per-field and per-note timestamps, and tombstones for deletes. Absent until a sync repo is configured (see **GitHub sync**) |
 | `sync_meta` | `harkenjot_sync_meta` | GitHub sync's view of the repo as of the last pull or Initialize: repo, branch and commit; the repo's blob SHA per file (`shas`); this device's SHA per file then (`localShas`); the paths this device has that the repo doesn't (`pending`); the positions as last synced (`positions`) |
 
-Six keys live in `localStorage` only, never in `HJStore`, and are never exported:
+Seven keys live in `localStorage` only, never in `HJStore`, and are never exported:
 
 - `harkenjot_theme` — this device's theme preference (absent means `system`);
 
 - `harkenjot_sync_config` — this device's sync settings, including the mode;
 - `harkenjot_gh_token` — the GitHub token;
 - `harkenjot_widget_send` — whether this device hands its list to DroidWidgets, and the list last sent;
+- `harkenjot_last_played` — when each source was last played here (newest 200), for the widget's order;
 - `harkenjot_last_backup` — when this device last downloaded a library backup;
 - `harkenjot_sync_log` — the last 20 sync events, shown in Settings.
 
@@ -638,18 +639,22 @@ Settings → **Home screen widget** (Android only) hands the unfinished sources 
 web app's own storage, so HarkenJot opens an `intent://harkenjot?d=<base64url JSON>` link, and DroidWidgets'
 receiver saves the list and closes at once.
 
-- **`buildWidgetList(sources)`** (pure, between the `HJWIDGET` markers) is the whole content: unfinished
-  sources, in progress first, 100 at most, each with `id`, `title`, `type`, `status` and `from` (show, channel
+- **`buildWidgetList(sources, played)`** (pure, between the `HJWIDGET` markers) is the whole content: unfinished
+  sources, in progress first with the last played at the very top (`HJPlayed`, v1.89.0), 100 at most, each with `id`, `title`, `type`, `status` and `from` (show, channel
   or site). Never add notes or text. DroidWidgets checks `app` and `schema`; change them together. A widget
   row opens `HarkenJot.html#source=<id>`.
-- **Chrome opens another app only on a tap,** so App sends a changed list 400 ms after a tap **in the Library**,
-  never while a field has focus, a dialog is open or something is read aloud: the phone switches apps for a moment.
+- **Chrome opens another app only on a tap,** so a changed list goes 400 ms after **Play, Pause or the Library button**
+  (`HJWidgetSend.nudge`, v1.89.0), never while a field has focus, a dialog is open, a note is being spoken or an article
+  is read aloud: the phone switches apps for a moment. `useWidgetUpdates` watches `isPlaying` in both views, so every
+  Play button counts. Until v1.89.0 it was any tap that left you in the Library, which a podcast session never made.
+- **What it can't catch:** Play from the car or headphones, and an episode ending by itself, have no tap. They go with
+  the next Play, Pause or Library press. An article read aloud goes on Pause.
 - **It must be a main-frame link.** Chrome ignores an app link set as an iframe's `src`. That fires
   `beforeunload` although the page stays, so `HJWidgetSend.leaving` stops the reader's handler from cancelling TTS.
 - **Chrome drops the link silently if its window isn't quite back in front,** as just after the last handover (seen on
   an Android 15 emulator; v1.79.0 lost quick changes that way, because it counted every try as sent). The page loses
   focus only when the other app really opens, so `send` counts a list as sent on `blur` within 3 s. App waits half a second
-  after `focus` comes back, and tries a missed list again: up to 3 times, while the tap still counts, then on later taps.
+  after `focus` comes back, and tries a missed list again: up to 3 times, while the tap still counts, then on the next press.
 - **The page can't tell more than that.** `Turn on` and `Send now` add `say=1`, and DroidWidgets shows a message.
 - **A file in phone storage was tried first (v1.78.0) and does not work:** Chrome on Android drops a file's
   write permission whenever the app is closed, installed or not. Don't propose it again without checking that.
@@ -1776,7 +1781,7 @@ routine.
 - **Copy format**: `formatSourceForCopy` / `formatNoteForCopy` / `formatSourceHeader` (top level, between the `HJCOPY` markers); checked by `tests/copy-format.test.mjs`
 - **Library toolbar, copy selection, Unloaded links panel**: `LibraryView` (line 14696); backup and restore live in `SettingsView` (`backupNow`, `restoreFromBackup`), and the export itself is `downloadLibraryBackup` (line 4946)
 - **Settings page**: `SettingsView` (line 14368)
-- **Home screen widget**: `buildWidgetList` / `HJWidgetSend` (above `HJBlobCache`), `WidgetSendCard` (above `SettingsView`), and the click listener in `App`
+- **Home screen widget**: `buildWidgetList` / `HJWidgetSend` (above `HJBlobCache`), `WidgetSendCard` (above `SettingsView`), `HJPlayed` and `useWidgetUpdates` beside them, and the effect that sets `HJWidgetSend.nudge` in `App`
 - **Theme / dark mode**: the `<head>` theme script, the `:root[data-theme="dark"]` CSS block, and `readThemePref`/`applyTheme` above `App`
 - **GitHub sync**: `HJSyncCore` formats and merges (line 3796), `HJSync` settings, change recorder and GitHub client (line 4111), pull (line 4463), the agent README `LIBRARY_REPO_README` (line 4887), and in App the `HJSync.record*` calls in the persist effects plus `applyPulled` / `runSync`
 - **Failed-link capture**: `recordFailedLink`/`dropFailedLink` in `App`, `linkTrace` + `formatFailedLinkReport` at top level, and the `failed(…)`/`failedLoad(…)` helpers inside `fetchArticleFromUrl` and `MediaView`
