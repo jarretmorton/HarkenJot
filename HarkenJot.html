@@ -17,10 +17,11 @@
     App icon: an Erica One "H" over a "J" on the accent red. The glyph outlines
     are traced to raw SVG paths, so the icon never depends on a webfont being
     loaded. The tab favicon is inlined as a data URI to keep it inside the
-    single-file app; iOS and Android require real files, so those sit alongside.
+    single-file app, with rounded corners like the banner's; iOS and Android require
+    real files, square because the phone rounds them, so those sit alongside.
     All of them are generated from one geometry — see the note in CLAUDE.md.
   -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20512%20512'%3E%3Crect%20width='512'%20height='512'%20fill='%23c45a3b'/%3E%3Cg%20transform='translate(83.05%20334.82)%20scale(0.332772)'%3E%3Cpath%20d='M807.4%20217.3Q742.4%20217.3%20688.9%20208.3Q635.4%20199.3%20614.4%20190.3L593.4%20181.3V-68.7Q633.4%20-52.7%20694.4%20-51.7V-483.7H1039.4V18.3Q1039.4%20119.3%20982.9%20168.3Q926.4%20217.3%20807.4%20217.3Z'%20fill='%232d2a26'/%3E%3Cpath%20d='M386%20-379V-691H715V0H386V-233H328V0H0V-691H328V-379Z'%20fill='%23faf6ef'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20512%20512'%3E%3Crect%20width='512'%20height='512'%20rx='112.64'%20fill='%23c45a3b'/%3E%3Cg%20transform='translate(83.05%20334.82)%20scale(0.332772)'%3E%3Cpath%20d='M807.4%20217.3Q742.4%20217.3%20688.9%20208.3Q635.4%20199.3%20614.4%20190.3L593.4%20181.3V-68.7Q633.4%20-52.7%20694.4%20-51.7V-483.7H1039.4V18.3Q1039.4%20119.3%20982.9%20168.3Q926.4%20217.3%20807.4%20217.3Z'%20fill='%232d2a26'/%3E%3Cpath%20d='M386%20-379V-691H715V0H386V-233H328V0H0V-691H328V-379Z'%20fill='%23faf6ef'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="site.webmanifest">
   <!--
@@ -3405,7 +3406,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.89.0';
+    const APP_VERSION = '1.89.1';
     const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     // The app's own "are you sure?" box, in place of the browser's confirm() and

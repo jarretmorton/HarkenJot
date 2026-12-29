@@ -1,6 +1,6 @@
 # HarkenJot
 
-<img width="120" height="120" alt="HarkenJot icon" src="apple-touch-icon.png"/>
+<img width="120" height="120" alt="HarkenJot icon" src="icon-rounded.svg"/>
 
 **Take notes while you listen**
 
