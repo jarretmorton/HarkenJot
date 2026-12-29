@@ -3405,7 +3405,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.88.1';
+    const APP_VERSION = '1.89.0';
     const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     // The app's own "are you sure?" box, in place of the browser's confirm() and
@@ -4948,12 +4948,14 @@
 
     /* HJWIDGET-START */
     // What the phone's Home screen widget shows: everything not finished, what
-    // is in progress first, else in library order. Titles and ids only, never
+    // is in progress first, the last played at the very top, else in library
+    // order. `played` is HJPlayed's { id: when }. Titles and ids only, never
     // text or notes: the list leaves this app.
     const WIDGET_MOST = 100;
-    function buildWidgetList(sources) {
+    function buildWidgetList(sources, played = {}) {
       const open = sources.filter(s => s && s.id && getReadStatus(s) !== 'read');
-      const started = open.filter(s => getReadStatus(s) === 'inProgress');
+      const started = open.filter(s => getReadStatus(s) === 'inProgress')
+        .sort((a, b) => (played[b.id] || 0) - (played[a.id] || 0));
       const waiting = open.filter(s => getReadStatus(s) !== 'inProgress');
       return {
         app: 'HarkenJot',
@@ -4971,14 +4973,29 @@
     }
     /* HJWIDGET-END */
 
+    // When each source was last played on this device, for that order. In
+    // localStorage only, so pressing Play never makes a sync commit.
+    const HJPlayed = {
+      KEY: 'harkenjot_last_played',
+      MOST: 200,
+      get() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
+      mark(id) {
+        const newest = Object.entries({ ...this.get(), [id]: Date.now() }).sort((a, b) => b[1] - a[1]).slice(0, this.MOST);
+        try { localStorage.setItem(this.KEY, JSON.stringify(Object.fromEntries(newest))); } catch (e) { /* storage off: library order */ }
+      },
+    };
+
     // Hands that list to the DroidWidgets app on this phone, through a link that
     // opens it. Nothing goes over the network. Android shows a web app's link to
-    // another app only right after a tap, so it is sent on one (see App).
+    // another app only right after a tap, so it is sent on Play, Pause and the
+    // Library button (see App).
     // This device only: kept in localStorage, never in a backup or the repo.
     const WIDGET_APP = 'com.jarretmorton.obsidianwidget'; // DroidWidgets' package, from its first name
     const HJWidgetSend = {
       KEY: 'harkenjot_widget_send',
       leaving: false, // true while a handover is under way: the page isn't closing
+      recording: false, // true while a note is being spoken: never switch apps then
+      nudge() {}, // App sets it: hand the list over soon, if it has changed
       _listeners: new Set(),
       get() { try { return JSON.parse(localStorage.getItem(this.KEY)) || { on: false }; } catch (e) { return { on: false }; } },
       _set(record) {
@@ -5026,6 +5043,22 @@
       },
       due(list) { const r = this.get(); return !!r.on && r.sent !== JSON.stringify(list); },
     };
+    // For the Reader and the Player: Play and Pause, however they are pressed,
+    // update the widget. One with no tap, as from the car, waits for the next.
+    function useWidgetUpdates(isPlaying, isRecording, sourceId) {
+      const wasPlaying = useRef(false);
+      useEffect(() => {
+        if (isPlaying === wasPlaying.current) return;
+        wasPlaying.current = isPlaying;
+        if (isPlaying && sourceId) HJPlayed.mark(sourceId);
+        HJWidgetSend.nudge();
+      }, [isPlaying, sourceId]);
+      useEffect(() => {
+        if (!isRecording) return;
+        HJWidgetSend.recording = true;
+        return () => { HJWidgetSend.recording = false; };
+      }, [isRecording]);
+    }
     // v1.78.0 tried a file in phone storage; Chrome on Android asks again on every start.
     try { indexedDB.deleteDatabase('harkenjot-widget'); } catch (e) { /* never there */ }
 
@@ -7406,29 +7439,31 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
         }
       }, [sources]);
 
-      // The Home screen widget: when the list has changed, hand it over on the
-      // next tap in the Library. Only there, because the phone switches to the
-      // other app and back for a moment: never while typing, in a dialog, or
-      // while something is being read aloud.
-      const widgetStateRef = useRef({ sources, activeTab });
-      widgetStateRef.current = { sources, activeTab };
+      // The Home screen widget: when the list has changed, hand it over on
+      // Play, Pause or the Library button. The phone switches to the other app
+      // and back for a moment, so never while typing, in a dialog, while a note
+      // is being spoken, or while an article is being read aloud.
+      const widgetSourcesRef = useRef(sources);
+      widgetSourcesRef.current = sources;
       useEffect(() => {
         if (!/android/i.test(navigator.userAgent)) return;
         let timer = null;
         let focusedAt = 0;
-        let failed = { list: '', times: 0 }; // so a list that never goes doesn't try on every tap
+        let failed = { list: '', times: 0 }; // so a list that never goes doesn't try every time
         const later = (ms) => {
           clearTimeout(timer);
           timer = setTimeout(async () => {
             if (HJWidgetSend.busy) { await HJWidgetSend.busy; later(300); return; }
-            const { sources, activeTab } = widgetStateRef.current;
             const el = document.activeElement;
-            if (activeTab !== 'library' || document.visibilityState !== 'visible') return;
+            if (document.visibilityState !== 'visible' || HJWidgetSend.recording) return;
             if (navigator.userActivation && !navigator.userActivation.isActive) return;
             if (el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName))) return;
             if (document.querySelector('.modal-overlay.show, dialog[open]') || window.speechSynthesis?.speaking) return;
-            const list = buildWidgetList(sources);
+            const list = buildWidgetList(widgetSourcesRef.current, HJPlayed.get());
             if (!HJWidgetSend.due(list)) return;
+            // After a tap inside YouTube's player the page itself has no focus to
+            // lose, and losing it is how send knows the list went.
+            if (el && el.tagName === 'IFRAME') { el.blur(); window.focus(); }
             // Just back from the last handover: Chrome would drop this one.
             if (!document.hasFocus() || Date.now() - focusedAt < 500) { later(100); return; }
             const text = JSON.stringify(list);
@@ -7437,13 +7472,11 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
             if (!await HJWidgetSend.send(list)) { failed.times += 1; later(300); }
           }, ms);
         };
-        // A moment after the last tap, so what it changed is in the list too.
-        const onClick = () => { if (HJWidgetSend.get().on) later(400); };
+        // A moment after the tap, so what it changed is in the list too.
+        HJWidgetSend.nudge = () => { if (HJWidgetSend.get().on) later(400); };
         const onFocus = () => { focusedAt = Date.now(); };
         window.addEventListener('focus', onFocus);
-        // Capture, because the Library's cards stop their taps from bubbling.
-        document.addEventListener('click', onClick, true);
-        return () => { clearTimeout(timer); window.removeEventListener('focus', onFocus); document.removeEventListener('click', onClick, true); };
+        return () => { clearTimeout(timer); window.removeEventListener('focus', onFocus); HJWidgetSend.nudge = () => {}; };
       }, []);
 
       useEffect(() => {
@@ -8072,7 +8105,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
               </button>
               <button
                 className={`nav-tab ${activeTab === 'library' ? 'active' : ''}`}
-                onClick={() => { changeTab('library'); setCarMode(false); }}
+                onClick={() => { changeTab('library'); setCarMode(false); HJWidgetSend.nudge(); }}
               >
                 <Icons.Library /> Library
               </button>
@@ -9000,6 +9033,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       const [isPlaying, setIsPlaying] = useState(false);
       const [currentSentenceIndex, setCurrentSentenceIndex] = useState(0);
       const [isRecording, setIsRecording] = useState(false);
+      useWidgetUpdates(isPlaying, isRecording, currentSource?.id);
       const [speed, setSpeed] = useState(1);
       const [voiceModalOpen, setVoiceModalOpen] = useState(false);
       const voices = useVoices();
@@ -12750,6 +12784,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
       const [currentTime, setCurrentTime] = useState(0);
       const [duration, setDuration] = useState(0);
       const [isRecording, setIsRecording] = useState(false);
+      useWidgetUpdates(isPlaying, isRecording, currentSource?.id);
       const [videoId, setVideoId] = useState(null);
       const [podcastAudio, setPodcastAudio] = useState(null); // { audioUrl, title, showName, artworkUrl, link }
       const [needsFileRelink, setNeedsFileRelink] = useState(false);
@@ -16715,7 +16750,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
     function WidgetSendCard({ sources }) {
       const [state, setState] = useState(() => HJWidgetSend.get());
       useEffect(() => HJWidgetSend.subscribe(setState), []);
-      const send = () => HJWidgetSend.send(buildWidgetList(sources), { say: true });
+      const send = () => HJWidgetSend.send(buildWidgetList(sources, HJPlayed.get()), { say: true });
       return (
         <section className="settings-card">
           <h2>Home screen widget</h2>
@@ -16725,7 +16760,7 @@ Folders whose \`state.json\` has \`status.value\` = \`complete\`, no non-null \`
           {state.on ? (
             <>
               <p className="settings-meta" data-widget-send="on">
-                On. A changed list is handed over on your next tap in the Library. Last sent: {state.at ? new Date(state.at).toLocaleString() : 'not yet'}
+                On. A changed list is handed over when you press Play, Pause or Library. Last sent: {state.at ? new Date(state.at).toLocaleString() : 'not yet'}
                 {state.missed && '. The last try didn\u2019t open DroidWidgets.'}
               </p>
               <div className="settings-actions">

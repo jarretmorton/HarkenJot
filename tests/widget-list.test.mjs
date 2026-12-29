@@ -24,6 +24,11 @@ const list = build([
 ]);
 
 check('finished sources are left out, in progress leads', () => assert.deepEqual(list.items.map(i => i.id), ['b', 'a', 'd']));
+check('last played leads what is in progress, the rest keep their order', () => {
+  const s = (id, status) => ({ id, title: id, status });
+  const all = [s('new'), s('p1', 'inProgress'), s('p2', 'inProgress'), s('p3', 'inProgress'), s('p4', 'inProgress'), s('done', 'read')];
+  assert.deepEqual(build(all, { p2: 5, p4: 9, new: 99, done: 100 }).items.map(i => i.id), ['p4', 'p2', 'p1', 'p3', 'new']);
+});
 check('counts', () => assert.deepEqual([list.total, list.open], [4, 3]));
 check('where each is from', () => assert.deepEqual(list.items.map(i => i.from), ['A Show', 'example.com', '']));
 check('no title', () => assert.equal(list.items[2].title, 'Untitled'));
