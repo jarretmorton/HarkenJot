@@ -342,7 +342,8 @@ each in its own typeface and colors; change them together. The Appearance switch
   text and library titles don't: longer titles would wrap on a phone. Give a new Crimson Pro heading the rule too.
 - **The banner's words fit the icon:** the name's capitals start level with its top edge and the tagline ends at
   its bottom edge, both in Crimson Pro. The small `top` offsets on `.logo-text` and `.logo-tagline` do that, and
-  the tagline can't go higher without touching the J. Below 700px of height the tagline hides and the name centres.
+  the tagline can't go higher without touching the J. The tagline shows at every window
+  height (v1.89.3): the words are as tall as the icon either way, so hiding it saved no room.
 - **Settings:** help, status lines and field names are all 14px in `--text-secondary`; fields have 1px borders.
 
 `button, input, select, textarea` are given DM Sans globally, because form controls don't inherit the page's
