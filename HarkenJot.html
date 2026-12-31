@@ -824,7 +824,7 @@
     }
 
     /* Buttons shorter than 44px take taps up to 44px high, by an invisible area
-       around them. It stops 4px out at the sides, half the gap to a neighbour. */
+       around them. It stops 3px out at the sides, so keep buttons 6px apart. */
     .btn::after,
     .nav-tab::after,
     .note-action-btn::after,
@@ -838,8 +838,8 @@
       content: '';
       position: absolute;
       top: 50%;
-      left: -4px;
-      right: -4px;
+      left: -3px;
+      right: -3px;
       height: max(100%, 44px);
       transform: translateY(-50%);
     }
@@ -3406,7 +3406,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.89.1';
+    const APP_VERSION = '1.89.2';
     const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     // The app's own "are you sure?" box, in place of the browser's confirm() and

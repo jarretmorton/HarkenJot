@@ -331,7 +331,7 @@ there were 10 button heights, 22 text sizes and 5 icon sizes.
   name), and marks such as the read checkbox.
 
 Buttons shorter than 44px take taps in an invisible `::after` around them, up to 44px high where nothing
-clips it. It stops 4px out at the sides, so keep buttons at least 8px apart. `.log-btn`'s extends down only:
+clips it. It stops 3px out at the sides, so keep buttons at least 6px apart, as in every app. `.log-btn`'s extends down only:
 centred, it covered the bottom of the delete button above it.
 
 **Matched with DinnerCart** (v1.84.0). The two apps share the banner, Settings and message sizes and spacing,
