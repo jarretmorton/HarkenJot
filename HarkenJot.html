@@ -3255,22 +3255,17 @@
       }
     }
 
-    @media (max-height: 700px) {
-      .header {
-        padding: 0.5rem 1rem;
-      }
-
+    /* Only on a phone is the gear placed from the banner's corner; beside the tabs,
+       a top offset would push it below them. */
+    @media (max-height: 700px) and (max-width: 720px) {
       .settings-button {
         top: 0.5rem;
       }
+    }
 
-      .logo-tagline {
-        display: none;
-      }
-
-      /* Alone, the name sits in the middle of the icon. */
-      .logo-text {
-        top: 0.375rem;
+    @media (max-height: 700px) {
+      .header {
+        padding: 0.5rem 1rem;
       }
 
       .content-area {
@@ -3406,7 +3401,7 @@
     // Utility functions
     // Shown in the header and stamped into failed-link reports, so a report always
     // names the build it came from.
-    const APP_VERSION = '1.89.2';
+    const APP_VERSION = '1.89.3';
     const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     // The app's own "are you sure?" box, in place of the browser's confirm() and
