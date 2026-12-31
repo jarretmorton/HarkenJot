@@ -3255,13 +3255,17 @@
       }
     }
 
+    /* Only on a phone is the gear placed from the banner's corner; beside the tabs,
+       a top offset would push it below them. */
+    @media (max-height: 700px) and (max-width: 720px) {
+      .settings-button {
+        top: 0.5rem;
+      }
+    }
+
     @media (max-height: 700px) {
       .header {
         padding: 0.5rem 1rem;
-      }
-
-      .settings-button {
-        top: 0.5rem;
       }
 
       .content-area {
